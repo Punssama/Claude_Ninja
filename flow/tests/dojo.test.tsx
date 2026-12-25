@@ -109,6 +109,7 @@ test('every part can be switched off on its own, and all of them at once', () =>
   expect(shaped({ off: ['ninja', 'ninja', 'moon', 3] }).off).toEqual(['ninja'])
   expect(shaped({ off: 'all' }).off).toEqual([])
   expect(has(null, 'ninja')).toBe(true)
+  expect(has({ pets: [] } as unknown as Choices, 'ninja')).toBe(true) // kept by the version before
 })
 
 test('the settings show every switch in every window that has the rows for them', () => {

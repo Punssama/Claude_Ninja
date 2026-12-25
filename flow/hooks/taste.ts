@@ -8,8 +8,11 @@ export const MOST_PETS = 3
 export const FEATURES: readonly Feature[] = ['welcome', 'ninja', 'pets', 'toasts', 'weather', 'dashboard', 'words', 'hints', 'edge', 'code']
 export const FIRST: Choices = { pets: ['fox', 'shiba'], outfit: 'shadow', season: 'auto', isChatty: true, isLively: true, off: [] }
 
-/** Whether a part is switched on. Before the choices are read, everything is. */
-export const has = (choices: Choices | null, feature: Feature): boolean => !(choices?.off.includes(feature) ?? false)
+/**
+ * Whether a part is switched on. Before the choices are read, everything is; and right after an update of
+ * the mod a session still holds what the version before kept, which had no list of what is off.
+ */
+export const has = (choices: Choices | null, feature: Feature): boolean => !(choices?.off?.includes(feature) ?? false)
 export const isAllOn = ({ off, isChatty, isLively }: Choices): boolean => off.length === 0 && isChatty && isLively
 export const isAllOff = ({ off, isChatty, isLively }: Choices): boolean => off.length === FEATURES.length && !isChatty && !isLively
 
