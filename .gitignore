@@ -1,0 +1,5 @@
+.DS_Store
+*.log
+node_modules/
+flow/.claude-plugin/types/
+flow/.claude-plugin/tsconfig.json

@@ -1,0 +1,14 @@
+{
+  "name": "claude-ninja",
+  "owner": {
+    "name": "Punssama"
+  },
+  "description": "The ninja mod for Claude Code",
+  "plugins": [
+    {
+      "name": "flow",
+      "source": "./flow",
+      "description": "A samurai Claude Code: a ninja that acts out what Claude does, a dojo to watch it at work, companions that walk along, a shadow clone for every helper, outfits, seasons and scrolls to earn, and every part of it switchable"
+    }
+  ]
+}
