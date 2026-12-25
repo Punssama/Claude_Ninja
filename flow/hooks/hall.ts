@@ -6,16 +6,19 @@ import type { EngineInterface, Timer } from 'claude-code'
 import type { Hall, PetName } from '../types'
 import { picks } from './choices'
 import { has } from './taste'
+import { doorOf, nextArea } from './hall/areas'
 import { advance, calm, cast, greet, please, resettle, scene, touched } from './hall/cast'
-import type { Cast, Guest } from './hall/cast'
+import type { Cast } from './hall/cast'
+import type { Clan } from './hall/clans'
 import { news } from './hall/deeds'
 import { hourOf } from './hall/garden'
 import type { Hour } from './hall/garden'
-import { visitors } from './hall/guests'
+import { clansNow } from './hall/guests'
 import { plan } from './hall/room'
-import { build, put } from './hall/show'
+import { build, put, ROOM } from './hall/show'
 import type { Show, Size } from './hall/show'
-import { words } from './hall/words'
+import { tags, words } from './hall/words'
+import { yardPlan } from './hall/yard'
 import { outfitNow, seasonNow } from './today'
 
 const HALL = { plugin: 'flow', key: 'hall' } as const
@@ -24,7 +27,8 @@ const CELL = { plugin: 'engine', key: 'cellPixels' } as const
 const FOCUS = { plugin: 'engine', key: 'focus' } as const
 
 const STEP_MS = 125
-const LOOK_EVERY = 24 // steps between two looks at the clock, at what is worn and at other windows
+const LOOK_EVERY = 24 // steps between two looks at the clock and at what is worn
+const FOLLOW_EVERY = 8 // steps between two looks at what the other windows are at
 const TELL_EVERY = 4 // steps between two changes of words, for those redraw the pane
 const LEAST = { columns: 20, rows: 6 }
 const MISSED = 6 // steps in a row without a picture taken, after which the hall is out of sight
@@ -32,16 +36,21 @@ const PEEK_EVERY = 8 // steps between two tries to be seen again
 
 export const PANE = 'dojo'
 let show: Show | null = null
+let view = 0 // the place the person looks at: 0 indoors, then the yards
+const built = new Map<number, Show>() // the pictures made for this window: of indoors, and of a yard
 let on: Cast = cast()
 let timer: Timer | undefined
 let isOpen = false
 let beats = 0
 let isStepping = false
 let isAway = false
-let guests: Guest[] = []
+const ALONE: Clan = { id: 'own', number: 1, name: 'Claude', news, isOwn: true }
+let clans: readonly Clan[] = [ALONE]
+let isFollowing = false
 let outfit: Parameters<typeof advance>[3] = 'shadow'
 let pets: readonly PetName[] = []
 let told = ''
+let clock = 0 // the time of the last words, for the names to be told in full by
 let missed = 0
 let isHidden = false // the page has given way to a question, or to the whole chat
 let isBare = false // the terminal shows no pictures
@@ -50,7 +59,7 @@ let pointed: string | null = null
 
 /** The hall for the pane: what is on its tiles now, and the words over it. `show` is null where the terminal shows no pictures. */
 export async function hallNow($: EngineInterface, columns: number, rows: number): Promise<{ show: Show | null; words: Hall | null }> {
-  const said = (await read($, hall)) ?? words(on, unseen, news, 0)
+  let said = (await read($, hall)) ?? words(on, unseen, clans, 0)
   const cell = await read($, CELL)
   if (cell === undefined || isBare) { show = null; return { show, words: said } }
   isHidden = false
@@ -59,27 +68,50 @@ export async function hallNow($: EngineInterface, columns: number, rows: number)
   const size: Size = { columns, rows, cell }, hour = light ?? hourOf(new Date(await $.clock.now()).getHours())
   const picked = await picks($)
   const season = picked === null || picked.season === 'auto' || picked.season === 'off' ? await seasonNow($) : picked.season
-  if (show === null || JSON.stringify(show.size) !== JSON.stringify(size) || show.hour !== hour || show.season !== season) {
-    show = build(size, hour, season)
-    resettle(on, show)
-    put(show, scene(on, show))
+  const fits = (s: Show) => JSON.stringify(s.region) === JSON.stringify(size) && s.hour === hour && s.season === season
+  const isReshaped = show === null || !fits(show)
+  if (isReshaped || show?.area !== view) {
+    if (isReshaped) built.clear()
+    const kind = view === 0 ? 0 : 1
+    let next = built.get(kind)
+    if (next === undefined) built.set(kind, (next = build(size, hour, season, view)))
+    next.area = view // the yards after the first share its picture
+    show = next
+    if (isReshaped) resettle(on, show)
+    put(show, scene(on, show), tags(on, show, clans, clock, pointed))
   }
+  // what was last said may be of the place just left
+  if (show !== null && said.area !== view) said = words(on, show, clans, clock, pointed)
   return { show, words: said }
 }
+/** Goes to look at another place of the dojo: the one named, or the next. */
+export function showArea($: EngineInterface, to = nextArea(on.people, view)): void {
+  if (to === view) return
+  view = to
+  pointed = null
+  told = ''
+  $.ui.invalidate('ui.render')
+}
 /** A hall nobody sees, for a terminal without pictures: who is there and what they do is told all the same. */
-const UNSEEN: Size = { columns: 90, rows: 19, cell: { width: 4, height: 9 } }
-const unseen = { size: UNSEEN, scale: 1, plan: plan(360, 171, UNSEEN.cell) } as Show
+const UNSEEN: Size = { columns: ROOM.width / 4, rows: Math.floor(ROOM.height / 9), cell: { width: 4, height: 9 } }
+const indoors = plan(ROOM.width, ROOM.height, UNSEEN.cell)
+const unseen = { size: UNSEEN, scale: { x: 1, y: 1 }, area: 0, plan: indoors, plans: [indoors, yardPlan(ROOM.width, ROOM.height)], weather: [] } as unknown as Show
 
 async function look($: EngineInterface): Promise<void> {
   const picked = await picks($)
   if (picked !== null) { outfit = await outfitNow($, picked); pets = has(picked, 'pets') ? picked.pets : [] }
   isAway = (await read($, FOCUS)) === 'blurred'
   if (show !== null && light === null && show.hour !== hourOf(new Date(await $.clock.now()).getHours())) $.ui.invalidate('ui.render')
-  guests = await visitors($).catch(() => [])
+}
+async function follow($: EngineInterface): Promise<void> {
+  if (isFollowing) return
+  isFollowing = true
+  try { clans = await clansNow($) } catch { clans = [ALONE] } finally { isFollowing = false }
 }
 
 async function tell($: EngineInterface): Promise<void> {
-  const next = words(on, show ?? unseen, news, await $.clock.now(), pointed), text = JSON.stringify(next)
+  clock = await $.clock.now()
+  const next = words(on, show ?? unseen, clans, clock, pointed), text = JSON.stringify(next)
   if (text === told) return
   await update($, hall, () => next)
   told = text
@@ -92,11 +124,12 @@ async function step($: EngineInterface): Promise<void> {
     beats += 1
     if (isHidden && beats % PEEK_EVERY !== 0) return
     if (beats % LOOK_EVERY === 1) look($).catch(() => {})
+    if (beats % FOLLOW_EVERY === 1) follow($).catch(() => {})
     // where the person is in another window, half as many pictures go by, at the same pace
     if (isAway && beats % 2 === 0) return
-    for (let i = 0; i < (isAway ? 2 : 1); i++) advance(on, show ?? unseen, news, outfit, pets, guests)
+    for (let i = 0; i < (isAway ? 2 : 1); i++) advance(on, show ?? unseen, clans, outfit, pets)
     if (show !== null) {
-      const changed = put(show, scene(on, show))
+      const changed = put(show, scene(on, show), tags(on, show, clans, clock, pointed))
       const answers = await Promise.all(changed.map(({ key, png }) => $.ui.blit({ requestId: PANE, key, source: { png } })))
       if (answers.some(a => a.deny === undefined)) { missed = 0; isHidden = false }
       else if (answers.length > 0) {
@@ -120,6 +153,7 @@ export async function enterHall($: EngineInterface): Promise<void> {
   isHidden = isBare = false
   on.isFresh = true
   await look($).catch(() => {})
+  await follow($)
   if (isOpen) timer ??= $.clock.every(STEP_MS, () => { step($).catch(() => {}) })
 }
 export function leaveHall(): void {
@@ -128,15 +162,18 @@ export function leaveHall(): void {
   timer = undefined
 }
 
-/** The pointer was pressed at a column and row of the hall. Gives the companion that was petted. */
-export function touchHall(column: number, row: number): PetName | null {
+/** The pointer was pressed at a column and row of the hall. Gives the companion that was petted, the other window whose ninja it was, or the signpost. */
+export function touchHall(column: number, row: number): { pet: PetName } | { window: number } | { door: true } | null {
   if (show === null) return null
   const { size: { cell }, scale } = show
-  const who = touched(on, ((column + 0.5) * cell.width) / scale, ((row + 0.5) * cell.height) / scale)
+  const x = ((column + 0.5) * cell.width) / scale.x, y = ((row + 0.5) * cell.height) / scale.y
+  const door = doorOf(on, show)
+  if (x >= door.x - 2 && x < door.x + door.width + 2 && y >= door.y - 2 && y < door.y + door.height + 4) return { door: true }
+  const who = touched(on, x, y, show.area)
   if (who === null) return null
-  if ('who' in who) { greet(on, who); return null }
+  if ('who' in who) { greet(on, who); return who.clan === 'own' ? null : { window: who.number } }
   please(on, who.name)
-  return who.name
+  return { pet: who.name }
 }
 export function calmHall(is: boolean): void {
   calm(on, is)

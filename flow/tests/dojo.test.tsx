@@ -1,7 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { split, talk, typed, wrap } from '../hooks/dojo/chat'
-import type { Said } from '../hooks/dojo/chat'
 import type { Choices, Hall, OutfitName, PetName, Room } from '../types'
 import { bonded, grown, heartsOf, MOST_HEARTS } from '../hooks/bond'
 import { beyond, page, spotAt } from '../hooks/dojo/page'
@@ -41,7 +39,7 @@ test('the big ninja is whole in every outfit, with every companion, wherever it 
 
 const sight = (over: Partial<Sight> = {}): Sight => ({ tick: 3, down: 3, focus: null, choices: FIRST, now: 'snow', tally: nothing(), hearts: heartsOf(bonded(null)), motes: [], moment: START, ...over })
 const HALL: Hall = {
-  labels: [], pointed: null, board: null, lines: [{ text: '✓ Read main.ts', tone: 'faint' }], claude: 'working', needs: null, used: 3, startedAt: 0, endedAt: 0, helpers: 1, guests: 0,
+  labels: [], pointed: null, board: null, lines: [{ text: '✓ Read main.ts', tone: 'faint' }], claude: 'working', needs: null, used: 3, startedAt: 0, endedAt: 0, helpers: 1, windows: 1, working: 1, area: 0, outside: 0,
   crew: [{ id: 'master', act: 'cut', text: 'Edit main.ts', tone: 'gold' }, { id: 'a', act: 'ponder', text: 'look around', tone: 'violet' }],
 }
 const PAGES = [[134, 33], [88, 23], [76, 21], [60, 16], [44, 12], [30, 8]] as const
@@ -190,9 +188,8 @@ test('the dojo opens at a word, hears keys and pointer, and keeps what is picked
   await ui.key({ key: '5', in: 'dojo' })
   expect(await seen()).toContain('Claude rests')
   await ui.key({ key: 'right', in: 'dojo' })
-  expect(await seen()).toContain('6 Prompt')
-  await ui.key({ key: 'right', in: 'dojo' })
   expect(await seen()).toContain('kept for every session')
+  expect(await seen()).toContain('6 Settings')
   expect((stored.tally as { edits?: number }).edits).toBe(99)
   await ui.unmount()
 })
@@ -201,33 +198,10 @@ test('the line under the hall says how it goes', () => {
   const said = (over: Partial<Hall>, now = 65_000) => standing({ ...HALL, ...over }, now, true).text
   expect(said({})).toBe('✶ Claude is working · 1m 05s · 3 tools · 1 clone')
   expect(said({ needs: 'permission prompt' })).toContain('Claude needs you')
-  expect(said({ claude: 'done', startedAt: 1000, endedAt: 13_000, used: 1, helpers: 0, guests: 2 })).toBe('✓ Claude is done · 12s · 1 tool · 2 guests')
+  expect(said({ claude: 'done', startedAt: 1000, endedAt: 13_000, used: 1, helpers: 0, windows: 3 })).toBe('✓ Claude is done · 12s · 1 tool · 3 windows')
+  expect(said({ windows: 3, working: 2 })).toBe('✶ 2 of 3 windows working · 1m 05s · 3 tools · 1 clone')
+  expect(said({ windows: 3, needs: '2 shop needs you: permission prompt' })).toBe('? 2 shop needs you: permission prompt')
+  expect(said({ claude: 'idle', helpers: 0, windows: 2 })).toBe('2 windows at rest, their ninjas train by themselves')
   expect(said({ claude: 'idle', helpers: 0 })).toContain('Claude rests')
-  expect(said({ claude: 'done', helpers: 2, guests: 1 })).toBe('✶ 2 clones still at work · 1 guest')
-})
-
-test('the prompt tab keeps the hall beside the window in a wide pane, over it in a narrow one', () => {
-  const wide = split(156, 35, 2, true)
-  expect(wide.hall).toEqual({ x: 0, y: 2, columns: 87, rows: 32 })
-  expect(wide.chat).toEqual({ x: 89, y: 2, columns: 67, rows: 33 })
-  const narrow = split(92, 25, 2, true)
-  expect(narrow.hall?.rows).toBe(11)
-  expect(narrow.chat.y + narrow.chat.rows).toBe(25)
-  // too low for a hall, or a terminal without pictures: the window has it all
-  expect(split(92, 16, 2, true).hall).toBe(null)
-  expect(split(156, 35, 2, false)).toEqual({ hall: null, foot: null, chat: { x: 0, y: 2, columns: 156, rows: 33 } })
-})
-
-test('the window reads the talk as plain lines, the newest at the bottom', () => {
-  const messages: Said[] = [
-    { role: 'user', text: '<command-name>/dojo</command-name>', toolUses: [] },
-    { role: 'user', text: 'fix the **till** please <system-reminder>secret</system-reminder>', toolUses: [] },
-    { role: 'assistant', text: '## Done\n\nThe `till` adds up.', toolUses: [{ tool: 'Bash', input: { command: 'npm test' }, text: 'ok' }, { tool: 'Read', input: { file_path: '/a/till.ts' } }] },
-    { role: 'user', text: '', toolUses: [] },
-  ]
-  expect(talk(messages, '', ['and the tests'], 40, 20).map(line => line.text)).toEqual(['❯ fix the **till** please', '', '● Done', '  ', '  The till adds up.', '  ✓ Bash npm test', '  ▸ Read till.ts', '', '❯ and the tests  (queued)'])
-  // only the last rows that fit, and words as they stream in
-  expect(talk(messages, 'Looking', [], 40, 2).map(line => line.text)).toEqual(['', '● Looking▌'])
-  expect(wrap('một hai ba bốn năm sáu bảy tám chín mười', 12)).toEqual(['một hai ba', 'bốn năm sáu', 'bảy tám chín', 'mười'])
-  expect(typed('<bash-input>ls</bash-input>')).toBe(null)
+  expect(said({ claude: 'done', helpers: 2, windows: 2 })).toBe('✶ 2 clones still at work · 2 windows')
 })

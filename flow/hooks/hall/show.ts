@@ -3,26 +3,48 @@
 // short loops, nearly every picture has been seen before: then nothing is drawn or packed at all.
 import type { SeasonName } from '../../types'
 import { picture, stamp } from './brush'
-import type { Picture } from './brush'
+import type { Picture, Sprite } from './brush'
+import { falling } from './garden'
 import type { Hour } from './garden'
 import { png, text64 } from './png'
+import type { Over, Ratio } from './png'
 import { plan, room } from './room'
 import type { Plan } from './room'
 import type { Item } from './things'
+import { yard, yardPlan } from './yard'
 
-const WIDE = 380, HIGH = 180 // pixels the hall is about; a larger window has larger pixels, not more of them
-const TILE = 46 // pixels a tile is about, across and down
+/**
+ * The hall's own pixels: the same across in every window, whose size only says how large it is shown. A window
+ * taller than the hall gets more floor below, up to `TALLEST`, with the same things on it further apart.
+ */
+export const ROOM = { width: 560, height: 290 }
+const TALLEST = 580
+const TILE = 46, MOST_TILES = 80 // pixels a tile is about, across and down; a deeper hall has larger ones, not many more
 const MOST_KEPT = 3000
 
+/** Letters over the hall: where their upper left corner is in the terminal's pixels. */
+export type Tag = Over & { id: number }
+
 export type Size = { columns: number; rows: number; cell: { width: number; height: number } }
-type Tile = { key: string; column: number; row: number; columns: number; rows: number; x: number; y: number; ground: Picture; shown: string; png: string; on: Item[] }
+type Tile = { key: string; column: number; row: number; columns: number; rows: number; x: number; y: number; ground: Picture; shown: string; png: string; on: Item[]; tags: Tag[] }
 export type Show = {
+  /** The room in the window it was made for, and within it the picture's own cells and where they start. */
+  region: Size
   size: Size
+  left: number
+  top: number
   hour: Hour
   season: SeasonName
-  /** The terminal's pixels in one of the hall's. */
-  scale: number
+  /** The terminal's pixels in one of the hall's, across and down; and the same as whole numbers. */
+  scale: { x: number; y: number }
+  ratio: { x: Ratio; y: Ratio }
+  /** Which place is in the picture: 0 is indoors, the rest are yards. */
+  area: number
   plan: Plan
+  /** The plans indoors and of a yard, for whoever is where the picture is not. */
+  plans: readonly [Plan, Plan]
+  /** What is in the air over it, as a loop of pictures. */
+  weather: Sprite[]
   tiles: Tile[]
   /** The tiles by their row and column. */
   grid: Tile[][]
@@ -37,31 +59,50 @@ function parts(length: number, each: number): { from: number; count: number }[] 
   const many = Math.max(1, Math.round(length / each))
   return Array.from({ length: many }, (_, i) => { const from = Math.round((i * length) / many); return { from, count: Math.round(((i + 1) * length) / many) - from } })
 }
-const scaleOf = ({ columns, rows, cell }: Size): number => Math.max(1, Math.round(cell.width / 5), Math.round(Math.min((columns * cell.width) / WIDE, (rows * cell.height) / HIGH)))
+
+/**
+ * The picture for this much of a window: the whole hall, as large as fits, in the middle, its floor going on
+ * down where the window is taller. It is stretched to
+ * whole cells, by half a cell at the most. A window too small to show nearly every pixel gets a smaller hall.
+ */
+export function framed({ columns, rows, cell }: Size): { size: Size; left: number; top: number; width: number; height: number } {
+  const fit = Math.min((columns * cell.width) / ROOM.width, (rows * cell.height) / ROOM.height)
+  if (fit < 0.9) {
+    const each = Math.max(1, Math.round(cell.width / 5))
+    return { size: { columns, rows, cell }, left: 0, top: 0, width: Math.ceil((columns * cell.width) / each), height: Math.ceil((rows * cell.height) / each) }
+  }
+  const height = Math.max(ROOM.height, Math.min(TALLEST, Math.floor((rows * cell.height) / fit)))
+  const wide = Math.min(columns, Math.round((ROOM.width * fit) / cell.width)), high = Math.min(rows, Math.round((height * fit) / cell.height))
+  return { size: { columns: wide, rows: high, cell }, left: Math.floor((columns - wide) / 2), top: Math.floor((rows - high) / 2), width: ROOM.width, height }
+}
 
 /** The empty hall for a window of this size, cut up. */
-export function build(size: Size, hour: Hour, season: SeasonName): Show {
-  const { columns, rows, cell } = size, scale = scaleOf(size)
-  const width = Math.ceil((columns * cell.width) / scale), height = Math.ceil((rows * cell.height) / scale)
-  const planned = plan(width, height, { width: cell.width / scale, height: cell.height / scale }), ground = room(planned, hour, season)
+export function build(region: Size, hour: Hour, season: SeasonName, area = 0): Show {
+  const { size, left, top, width, height } = framed(region), { columns, rows, cell } = size
+  const ratio = { x: { out: columns * cell.width, art: width }, y: { out: rows * cell.height, art: height } }
+  const scale = { x: ratio.x.out / width, y: ratio.y.out / height }
+  const plans = [plan(width, height, { width: cell.width / scale.x, height: cell.height / scale.y }), yardPlan(width, height)] as const
+  const planned = plans[area === 0 ? 0 : 1], ground = area === 0 ? room(planned, hour, season) : yard(planned, hour, season)
   const across = new Uint8Array(width), down = new Uint8Array(height), kept = new Map<string, string>()
-  const wide = parts(columns, (TILE * scale) / cell.width), high = parts(rows, (TILE * scale) / cell.height)
+  const each = Math.max(TILE, Math.ceil(Math.sqrt((width * height) / MOST_TILES)))
+  const wide = parts(columns, (each * scale.x) / cell.width), high = parts(rows, (each * scale.y) / cell.height)
   const grid = high.map((line, r) => wide.map((column, c) => {
-    const x = Math.floor((column.from * cell.width) / scale), y = Math.floor((line.from * cell.height) / scale)
-    const own = picture(Math.min(width, Math.ceil(((column.from + column.count) * cell.width) / scale)) - x, Math.min(height, Math.ceil(((line.from + line.count) * cell.height) / scale)) - y)
+    const x = Math.floor((column.from * width) / columns), y = Math.floor((line.from * height) / rows)
+    const own = picture(Math.ceil(((column.from + column.count) * width) / columns) - x, Math.ceil(((line.from + line.count) * height) / rows) - y)
     for (let i = 0; i < own.height; i++) own.pixels.set(ground.pixels.subarray((y + i) * width + x, (y + i) * width + x + own.width), i * own.width)
     across.fill(c, x); down.fill(r, y)
-    const tile: Tile = { key: `t${r}-${c}`, column: column.from, row: line.from, columns: column.count, rows: line.count, x, y, ground: own, shown: '', png: '', on: [] }
+    const tile: Tile = { key: `t${r}-${c}`, column: column.from, row: line.from, columns: column.count, rows: line.count, x, y, ground: own, shown: '', png: '', on: [], tags: [] }
     return tile
   }))
-  const show: Show = { size, hour, season, scale, plan: planned, tiles: grid.flat(), grid, across, down, kept }
+  const weather = planned.view ? falling(planned.view.width, planned.view.height, season, area === 0 ? 1 : 3) : []
+  const show: Show = { region, size, left, top, hour, season, scale, ratio, area, plan: planned, plans, weather, tiles: grid.flat(), grid, across, down, kept }
   for (const tile of show.tiles) tile.png = packed(show, tile)
   return show
 }
 
 let desk = picture(1, 1)
 /** The tile with what is on it, as the terminal takes it. */
-function packed({ size: { cell }, scale }: Show, { ground, on, x, y, column, row, columns, rows }: Tile): string {
+function packed({ size: { cell }, ratio }: Show, { ground, on, tags, x, y, column, row, columns, rows }: Tile): string {
   let from = ground
   if (on.length > 0) {
     if (desk.width !== ground.width || desk.height !== ground.height) desk = picture(ground.width, ground.height)
@@ -69,13 +110,18 @@ function packed({ size: { cell }, scale }: Show, { ground, on, x, y, column, row
     for (const item of on) stamp(desk, item.sprite, item.x - x, item.y - y)
     from = desk
   }
-  return text64(png(from, column * cell.width - x * scale, row * cell.height - y * scale, columns * cell.width, rows * cell.height, scale))
+  const left = column * cell.width, top = row * cell.height
+  return text64(png(from, left, top, columns * cell.width, rows * cell.height, ratio.x, ratio.y, { x, y }, tags.map(tag => ({ ...tag, x: tag.x - left, y: tag.y - top }))))
 }
 
-/** Puts everything on, from the back to the front, and gives the tiles that look different now. */
-export function put(show: Show, items: Item[]): Tile[] {
-  const { grid, tiles, across, down, kept } = show
-  for (const tile of tiles) if (tile.on.length > 0) tile.on = []
+/** Puts everything on, from the back to the front, the letters last, and gives the tiles that look different now. */
+export function put(show: Show, items: Item[], tags: readonly Tag[] = []): Tile[] {
+  const { grid, tiles, across, down, kept, size: { cell } } = show
+  for (const tile of tiles) { if (tile.on.length > 0) tile.on = []; if (tile.tags.length > 0) tile.tags = [] }
+  for (const tag of tags) {
+    const right = tag.x + tag.width * tag.size, bottom = tag.y + tag.height * tag.size
+    for (const tile of tiles) if (tag.x < (tile.column + tile.columns) * cell.width && right > tile.column * cell.width && tag.y < (tile.row + tile.rows) * cell.height && bottom > tile.row * cell.height) tile.tags.push(tag)
+  }
   for (const item of items.sort((a, b) => a.z - b.z)) {
     const { sprite: { width, height }, x, y } = item
     if (x >= across.length || y >= down.length || x + width <= 0 || y + height <= 0) continue
@@ -86,6 +132,7 @@ export function put(show: Show, items: Item[]): Tile[] {
   for (const tile of tiles) {
     let looks = ''
     for (const { sprite, x, y } of tile.on) looks += `${sprite.id},${x},${y} `
+    for (const { id, x, y } of tile.tags) looks += `t${id},${x},${y} `
     if (looks === tile.shown) continue
     const name = `${tile.key} ${looks}`
     let made = kept.get(name)

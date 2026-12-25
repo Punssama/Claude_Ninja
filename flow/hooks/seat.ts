@@ -13,7 +13,7 @@ const room = atom(ROOM, 'companions' as Room)
 /** The room that is open. A session from before may still stand in one that has made way for the hall. */
 export async function roomNow($: EngineInterface): Promise<Room> {
   const now = await read($, room)
-  return ROOMS.some(r => r.room === now) ? now : 'hall'
+  return now === 'prompt' || ROOMS.some(r => r.room === now) ? now : 'hall' // the prompt's room is the dock, which has no door
 }
 
 export const STRIP = 3 // rows of the strip, the fewest a pane gets

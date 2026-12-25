@@ -7,7 +7,7 @@ import * as things from './things'
 import { floating, standing } from './things'
 import type { Item } from './things'
 
-export type Kind = 'cushion' | 'desk' | 'stamp' | 'cabinet' | 'window' | 'bamboo' | 'circle' | 'target' | 'dummy' | 'hearth' | 'floor'
+export type Kind = 'cushion' | 'desk' | 'stamp' | 'cabinet' | 'window' | 'bamboo' | 'circle' | 'target' | 'dummy' | 'post' | 'hearth' | 'table' | 'floor'
 /** A place to work at: where the ninja stands, between its feet. */
 export type Station = { kind: Kind; x: number; y: number }
 export type ActName = Busy | 'ponder' | 'scout' | 'hello' | 'roll' | 'target' | 'tumble' | 'cheer' | 'wait' | 'kata' | 'dummy' | 'tea' | 'sleep' | 'sweep' | 'stand'
@@ -20,12 +20,15 @@ const within = (f: number, from: number, to: number) => f >= from && f <= to
 export function atRest({ kind, x, y }: Station, frame: number): Item[] {
   switch (kind) {
     case 'cushion': return [standing(things.cushion(), x, y + 3, y - 1)]
-    case 'desk': return [standing(things.desk('scroll', 0), x, y + 8)]
-    case 'stamp': return [standing(things.desk('paper', 0), x, y + 8)]
+    // a seat behind each desk
+    case 'desk': return [standing(things.cushion(), x, y - 7, y + 7), standing(things.desk('scroll', 0), x, y + 8)]
+    case 'stamp': return [standing(things.cushion(), x, y - 7, y + 7), standing(things.desk('paper', 0), x, y + 8)]
     case 'bamboo': return [standing(things.bamboo(0), x + 20, y + 3)]
     case 'circle': return [floating(things.circle(0), x, y, 0)]
     case 'target': return [standing(things.target(0), x + 58, y + 1)]
     case 'dummy': return [standing(things.dummy(0), x + 20, y + 3)]
+    case 'post': return [standing(things.post(0), x + 20, y + 3)]
+    case 'table': return [standing(things.table(), x, y + 2)]
     case 'hearth': return [standing(things.fire(frame), x, y - 6, y - 4)]
     default: return []
   }
@@ -208,19 +211,19 @@ const ACTS: Record<ActName, Act> = {
   },
   dummy: {
     length: 16,
-    draw: (f, look, { x, y }) => {
+    draw: (f, look, { x, y, kind }) => {
       const g = f % 8, isKick = f >= 8, isHit = g === 3 || g === 4 || (!isKick && g === 6)
       return [
         place(isKick ? (isHit ? { face: 'right', legs: 'kick', right: [8, -4], left: [0, 0] } : { face: 'right', legs: 'wide', right: [8, -3], left: [3, 0] }) : g === 3 || g === 4 ? { face: 'right', legs: 'wide', right: [14, -2], left: [2, 1] } : g === 6 ? { face: 'right', legs: 'wide', right: [4, 1], left: [13, -1] } : { face: 'right', legs: 'wide', right: [7, -1], left: [4, 1], wave: wave(f) }, look, x - 2, y),
-        standing(things.dummy(isHit ? 1 : 0), x + 22, y + 3), ...(isHit ? [floating(things.spark(g), x + 15, y - (isKick ? 6 : 12), y + 5)] : []),
+        standing(kind === 'post' ? things.post(isHit ? 1 : 0) : things.dummy(isHit ? 1 : 0), x + 22, y + 3), ...(isHit ? [floating(things.spark(g), x + 15, y - (isKick ? 6 : 12), y + 5)] : []),
       ]
     },
   },
   tea: {
     length: 32,
-    draw: (f, look, { x, y }) => {
+    draw: (f, look, { x, y, kind }) => {
       const isSip = within(f, 16, 21)
-      return [standing(things.fire(f), x, y - 6, y - 4), place({ legs: 'sit', hold: 'cup', right: isSip ? [2, -4] : [4, 0], left: isSip ? [-2, -3] : [-2, 1], eyes: isSip || f > 24 ? 'happy' : 'open', wave: wave(f) }, look, x - 27, y), ...(isSip ? [] : [floating(things.steam(Math.floor(f / 2)), x - 20, y - 19, y + 1)])]
+      return [kind === 'table' ? standing(things.table(), x, y + 2) : standing(things.fire(f), x, y - 6, y - 4), place({ legs: 'sit', hold: 'cup', right: isSip ? [2, -4] : [4, 0], left: isSip ? [-2, -3] : [-2, 1], eyes: isSip || f > 24 ? 'happy' : 'open', wave: wave(f) }, look, x - 27, y), ...(isSip ? [] : [floating(things.steam(Math.floor(f / 2)), x - 20, y - 19, y + 1)])]
     },
   },
   sleep: { length: 12, draw: (f, look, { x, y }) => [place({ legs: 'sit', eyes: 'closed', left: [-3, 2], right: [3, 2], dip: f % 12 < 6 ? 0 : 1, wave: 0 }, look, x, y), floating(things.snore(Math.floor(f / 4)), x + 17, y - 22, y + 1)] },

@@ -27,7 +27,6 @@ export const ROOMS: readonly { room: Room; kanji: string; name: string }[] = [
   { room: 'season', kanji: '季節', name: 'Season' },
   { room: 'scrolls', kanji: '巻物', name: 'Scrolls' },
   { room: 'hall', kanji: '道場', name: 'Dojo' },
-  { room: 'prompt', kanji: '問', name: 'Prompt' },
   { room: 'settings', kanji: '設定', name: 'Settings' },
 ]
 const LIT = '#2b3048' // behind what the pointer or the arrow keys are on
@@ -196,10 +195,11 @@ export function season(on: Page, sight: Sight, top: number): void {
     draw(on, painted(`garden/${shown ?? now}`, STAGE.columns, STAGE.rows, down, garden, dye), stage.x, stage.y)
     if (shown !== null) for (const mote of motes) { const spot = looked(mote, shown, 1); if (spot !== null && spot.x < STAGE.columns && spot.y < STAGE.rows) fleck(on, stage.x + spot.x, stage.y + spot.y, spot.ch, spot.color) }
   }
+  const marked = (kanji: string, name: string) => `${kanji}${' '.repeat(Math.max(0, 4 - widthOf(kanji)))} ${name}` // one kanji or two, the names line up
   options(on, [
-    { id: 'season/auto', swatch: SEASONS[now].swatch, name: '暦 By the calendar', note: `now ${SEASONS[now].name.toLowerCase()}`, isChosen: choices.season === 'auto' },
-    ...SEASON_NAMES.map(name => ({ id: `season/${name}`, swatch: SEASONS[name].swatch, name: `${SEASONS[name].kanji} ${SEASONS[name].name}`, note: SEASONS[name].months, isChosen: choices.season === name })),
-    { id: 'season/off', swatch: C.empty, name: '静 Clear sky', note: 'nothing drifts by', isChosen: choices.season === 'off' },
+    { id: 'season/auto', swatch: SEASONS[now].swatch, name: marked('暦', 'By the calendar'), note: `now ${SEASONS[now].name.toLowerCase()}`, isChosen: choices.season === 'auto' },
+    ...SEASON_NAMES.map(name => ({ id: `season/${name}`, swatch: SEASONS[name].swatch, name: marked(SEASONS[name].kanji, SEASONS[name].name), note: SEASONS[name].months, isChosen: choices.season === name })),
+    { id: 'season/off', swatch: C.empty, name: marked('静', 'Clear sky'), note: 'nothing drifts by', isChosen: choices.season === 'off' },
   ], focus, x, y)
 }
 /** The season to show in the garden; none for a clear sky. */

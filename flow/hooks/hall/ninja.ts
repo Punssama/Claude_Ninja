@@ -6,7 +6,7 @@ import { dyeOf } from '../mascot/outfits'
 import type { OutfitName } from '../mascot/outfits'
 
 /** Who wears it: somebody of flesh, or a shadow. */
-export type Look = { outfit: OutfitName; isShadow: boolean }
+export type Look = { outfit: OutfitName; isShadow: boolean; isKin?: true }
 type Hand = readonly [number, number]
 export type Pose = {
   face?: 'front' | 'left' | 'right' | 'back'
@@ -54,9 +54,10 @@ const LEGS: Record<NonNullable<Pose['legs']>, readonly string[]> = {
   kick: ['..oo.oo.....ooooooooookk', '..oo.oo.......ooooOOOOkk', '..kk.kk.................'],
 }
 
-const inksOf = ({ outfit, isShadow }: Look): Legend => {
+const inksOf = ({ outfit, isShadow, isKin }: Look): Legend => {
   const dye = dyeOf(outfit)
-  const ink = (name: Parameters<typeof inkOf>[0]) => { const own = inkOf(name, dye); return isShadow ? mixed(own, 0x5a62b8, 0.5) : own }
+  // where several windows share the hall a shadow keeps more of its own color, to be told whose it is
+  const ink = (name: Parameters<typeof inkOf>[0]) => { const own = inkOf(name, dye); return isShadow ? mixed(own, 0x5a62b8, isKin ? 0.2 : 0.5) : own }
   return {
     k: ink('black'), c: ink('cloth'), f: ink('fold'), r: ink('red'), R: ink('redDark'), P: ink('plate'), p: ink('plateMid'), q: ink('plateDark'),
     o: ink('orange'), l: ink('orangeLit'), O: ink('orangeDark'), e: ink('eye'), w: ink('lacquer'), W: ink('fold'), s: ink('skin'),

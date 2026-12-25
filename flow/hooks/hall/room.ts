@@ -17,7 +17,7 @@ type Box = { x: number; y: number; width: number; height: number }
 type WallThing = 'board' | 'shelf' | 'window' | 'alcove' | 'rack' | 'cabinet' | 'armor' | 'drum' | 'moon'
 /** From left to right, with the width each takes; the lower `need`, the sooner it gets a place. */
 const THINGS: readonly { name: WallThing; width: number; need: number }[] = [
-  { name: 'drum', width: 40, need: 7 }, { name: 'board', width: 108, need: 4 }, { name: 'shelf', width: 44, need: 5 }, { name: 'window', width: 92, need: 2 }, { name: 'alcove', width: 58, need: 1 },
+  { name: 'drum', width: 40, need: 7 }, { name: 'board', width: 140, need: 4 }, { name: 'shelf', width: 44, need: 5 }, { name: 'window', width: 92, need: 2 }, { name: 'alcove', width: 58, need: 1 },
   { name: 'rack', width: 48, need: 6 }, { name: 'moon', width: 48, need: 9 }, { name: 'cabinet', width: 44, need: 3 }, { name: 'armor', width: 34, need: 8 },
 ]
 export type Plan = {
@@ -59,7 +59,7 @@ export function plan(width: number, height: number, cell: { width: number; heigh
 
 const PITCH = { x: 62, y: 28 } // what a place takes
 /** What stands in the gaps behind the first row, from the left; a longer row starts over. */
-const ROWS: readonly (readonly Kind[])[] = [['bamboo', 'circle', 'bamboo', 'circle', 'dummy'], ['circle', 'floor', 'floor', 'bamboo']]
+const ROWS: readonly (readonly Kind[])[] = [['bamboo', 'circle', 'post', 'dummy', 'table', 'circle', 'dummy'], ['circle', 'table', 'floor', 'post', 'bamboo', 'floor']]
 function stations(width: number, wall: number, things: Plan['things'], mats: Box): Station[] {
   const out: Station[] = []
   const { alcove, cabinet, window: open } = things
@@ -68,8 +68,10 @@ function stations(width: number, wall: number, things: Plan['things'], mats: Box
   if (open) out.push({ kind: 'window', x: open.x + 9, y: wall + 8 })
   const rows = Math.max(1, Math.min(4, Math.floor(mats.height / PITCH.y))), high = mats.height / rows, across = Math.max(2, Math.floor(mats.width / PITCH.x)), wide = mats.width / across
   const at = (column: number) => Math.round(mats.x + wide * column)
+  // the desks stay by the wall however far down the floor goes, and the rows behind them share the rest
+  const first = Math.min(high, PITCH.y * 1.7), apart = rows > 1 ? (mats.height - first) / (rows - 1) : 0
   for (let r = 0; r < rows; r++) {
-    const y = Math.round(mats.y + high * (r + 1) - 7)
+    const y = Math.round(mats.y + first + apart * r - 7)
     if (r === 0) {
       out.push({ kind: 'cushion', x: seat, y })
       for (let c = 0; c < across; c++) { const x = at(c + 0.5); if (Math.abs(x - seat) > wide * 0.7) out.push({ kind: x > seat ? 'stamp' : 'desk', x, y }) }
@@ -81,7 +83,7 @@ function stations(width: number, wall: number, things: Plan['things'], mats: Box
       // between the desks, so that nothing tall stands before them
       const kinds = ROWS[(r - 1) % ROWS.length] ?? [], shift = r % 2 === 1 ? 1 : 0.5
       // and nobody works behind the target
-      for (let c = 0; c < across - (shift === 1 || (r === rows - 2 && across > 3) ? 1 : 0); c++) { const kind = kinds[c % kinds.length] as Kind; out.push({ kind, x: at(c + shift) - (kind === 'bamboo' || kind === 'dummy' ? 14 : 0), y }) }
+      for (let c = 0; c < across - (shift === 1 || (r === rows - 2 && across > 3) ? 1 : 0); c++) { const kind = kinds[c % kinds.length] as Kind; out.push({ kind, x: at(c + shift) - (kind === 'bamboo' || kind === 'dummy' || kind === 'post' ? 14 : 0), y }) }
     }
   }
   return out
@@ -211,7 +213,7 @@ type Lamp = { x: number; y: number; reach: number; power: number }
 const AMBIENT: Record<Hour, readonly [number, number, number]> = { dawn: [0.86, 0.82, 0.88], day: [1, 1, 1], dusk: [0.86, 0.74, 0.72], night: [0.56, 0.5, 0.66] }
 
 /** Light and dark, in steps, with their edges in a pattern as old games had it. */
-function illumine(on: Picture, lamps: readonly Lamp[], hour: Hour, view: Box | null): void {
+export function illumine(on: Picture, lamps: readonly Lamp[], hour: Hour, view: Box | null): void {
   if (hour === 'day') return
   const [r, g, b] = AMBIENT[hour], STEPS = 5
   const known = Array.from({ length: STEPS + 1 }, () => new Map<number, number>())

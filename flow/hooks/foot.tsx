@@ -7,7 +7,7 @@ import { C } from './paint'
 import { ticker } from './ticker'
 import type { Ticker } from './ticker'
 
-export type Props = { columns: number; hall: Pick<Hall, 'claude' | 'needs' | 'used' | 'startedAt' | 'endedAt' | 'helpers' | 'guests'>; hint: string }
+export type Props = { columns: number; hall: Pick<Hall, 'claude' | 'needs' | 'used' | 'startedAt' | 'endedAt' | 'helpers' | 'windows' | 'working' | 'area' | 'outside'>; hint: string }
 const known = new WeakMap<object, { props: Props; isEven: boolean; seconds: number; isCalm: boolean; clock: Ticker }>()
 
 // The line under the training hall. It counts the seconds by itself, so that nothing else has to be drawn for them.

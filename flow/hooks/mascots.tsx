@@ -1,5 +1,5 @@
 // The small ninja, its companions and its shadow clones: what they are told, and where they stand.
-import { arrive, refresh } from './chat'
+import { arrive } from './arrive'
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
@@ -8,6 +8,7 @@ import { bonded, grown, heartsOf, PETTED, SIDE_BY_SIDE } from './bond'
 import { looks, picks, recall } from './choices'
 import { busyWith, isTest } from './doing'
 import { PANE } from './hall'
+import { TELL } from './tell'
 import { began, ended, news, turned } from './hall/deeds'
 import { FIELD } from './mascot/field'
 import { PET_NAMES, PETS } from './mascot/pets'
@@ -258,7 +259,8 @@ export function mascots(on: On): void {
     await arrive($).catch(() => {})
     const started = await next(e)
     try {
-      await $.command.register({ name: 'dojo', argumentHint: '[dojo|prompt|companions|outfit|season|scrolls|settings]', description: 'Watch Claude train in the dojo, give it work there, pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
+      await $.command.register({ name: 'dojo', argumentHint: '[dojo|yard|dock|companions|outfit|season|scrolls|settings|close]', description: 'Watch Claude in every window train in one dojo, pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
+      await $.command.register(TELL)
       await recall($)
       const kept = heartsOf(bonded(await $.store.get('bonds').catch(() => undefined)))
       await update($, hearts, () => kept)
@@ -384,7 +386,6 @@ export function mascots(on: On): void {
   // What Claude waits for shows over its ninja's head in the hall.
   on('session.state', ($, e, next) => {
     news.needs = e.status === 'waiting' ? e.waitingFor ?? 'an answer' : null
-    refresh($).catch(() => {}) // the prompt tab says so too
     return next(e)
   })
 

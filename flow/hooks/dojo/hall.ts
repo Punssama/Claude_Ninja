@@ -8,34 +8,35 @@ import { C } from '../paint'
 import { draw, frame, widthOf, write } from './page'
 import type { Page } from './page'
 
-const TONES: Record<Tone, string> = { gold: '#ffd98a', blue: '#9adcf7', violet: '#cbb8ff', green: '#a6e3a1', amber: '#ffb35c', red: '#ff8f9b', faint: '#b3a79a' }
-const PLATE = '#1c1216', SLATE = '#2a1a16' // behind the plates, and as the board is painted
+export const TONES: Record<Tone, string> = { gold: '#ffd98a', blue: '#9adcf7', violet: '#cbb8ff', green: '#a6e3a1', amber: '#ffb35c', red: '#ff8f9b', faint: '#b3a79a' }
+const SLATE = '#2a1a16' // as the board is painted, so that its words sit on it
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const span = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` }
 /** The line under the hall. */
-export function standing({ claude, needs, used, startedAt, endedAt, helpers, guests }: Pick<Hall, 'claude' | 'needs' | 'used' | 'startedAt' | 'endedAt' | 'helpers' | 'guests'>, now: number, isEven: boolean): { text: string; color: string } {
-  const around = [...(helpers > 0 ? [count(helpers, 'clone')] : []), ...(guests > 0 ? [count(guests, 'guest')] : [])]
-  if (needs !== null) return { text: `? Claude needs you: ${needs}`, color: TONES.amber }
-  if (claude === 'working') return { text: [`${isEven ? '✶' : '⋆'} Claude is working`, span(now - startedAt), count(used, 'tool'), ...around].join(' · '), color: TONES.gold }
+export function standing({ claude, needs, used, startedAt, endedAt, helpers, windows = 1, working = 0, area = 0, outside = 0 }: Pick<Hall, 'claude' | 'needs' | 'used' | 'startedAt' | 'endedAt' | 'helpers'> & Partial<Pick<Hall, 'windows' | 'working' | 'area' | 'outside'>>, now: number, isEven: boolean): { text: string; color: string } {
+  const many = windows > 1
+  const where = area > 0 ? ['you are in the yard'] : outside > 0 ? [`${outside} in the yard`] : []
+  const around = [...(helpers > 0 ? [count(helpers, 'clone')] : []), ...(many ? [count(windows, 'window')] : []), ...where]
+  if (needs !== null) return { text: many ? `? ${needs}` : `? Claude needs you: ${needs}`, color: TONES.amber }
+  if (claude === 'working') return { text: [`${isEven ? '✶' : '⋆'} ${many ? `${working} of ${windows} windows working` : 'Claude is working'}`, span(now - startedAt), count(used, 'tool'), ...around.filter(a => !many || !a.endsWith('windows'))].join(' · '), color: TONES.gold }
   if (helpers > 0) return { text: [`✶ ${count(helpers, 'clone')} still at work`, ...around.slice(1)].join(' · '), color: TONES.violet }
   if (claude === 'done' && startedAt > 0) return { text: [`✓ Claude is done`, span(endedAt - startedAt), count(used, 'tool'), ...around].join(' · '), color: TONES.green }
-  return { text: ['Claude rests, and its ninja trains by itself', ...around].join(' · '), color: C.faint }
+  return { text: (many ? [`${count(windows, 'window')} at rest, their ninjas train by themselves`, ...where] : ['Claude rests, and its ninja trains by itself', ...around]).join(' · '), color: C.faint }
 }
-export const HINT = 'Point at somebody to read more · t changes the light'
+export const HINT = 'Point to read more · y dojo/yard · t light'
 export const ASIDE = 'ctrl+x tab: full page' // where the hall stands beside the chat
 
 export type Plate = { x: number; y: number; columns: number; text: string; color: string; backgroundColor: string; isBold: boolean }
 /** What stands before the board has anything to tell. */
 const EMPTY = [{ text: '道場 Dojo', tone: 'gold' as const }, ...['Give Claude a task,', 'then come and watch', 'it train here.'].map(text => ({ text, tone: 'faint' as const }))]
-/** All words over the picture, each with its place in the hall. */
-export function plates({ labels, pointed, board, lines }: Hall, columns: number): Plate[] {
-  const out: Plate[] = []
-  if (board !== null) (lines.length > 0 ? lines : EMPTY).slice(0, board.height).forEach(({ text, tone }, i) => { const wide = widthOf(text); if (wide <= board.width) out.push({ x: board.x, y: board.y + i, columns: wide, text, color: TONES[tone], backgroundColor: SLATE, isBold: false }) })
-  for (const { id, x, y, text, tone, columns: wide } of labels) if (id !== pointed) out.push({ x, y, columns: wide, text, color: TONES[tone], backgroundColor: PLATE, isBold: false })
-  const on = labels.find(l => l.id === pointed)
-  if (on) { const wide = widthOf(on.more); out.push({ x: Math.max(0, Math.min(columns - wide, on.x + Math.round((on.columns - wide) / 2))), y: on.y, columns: wide, text: on.more, color: TONES[on.tone], backgroundColor: PLATE, isBold: true }) }
-  return out
+/** The words on the board, each with its place in the hall. The names at the ninjas' feet are in the picture. */
+export function plates({ board, lines }: Hall): Plate[] {
+  if (board === null) return []
+  return (lines.length > 0 ? lines : EMPTY).slice(0, board.height).flatMap(({ text, tone }, i) => {
+    const wide = widthOf(text)
+    return wide <= board.width ? [{ x: board.x, y: board.y + i, columns: wide, text, color: TONES[tone], backgroundColor: SLATE, isBold: false }] : []
+  })
 }
 
 const SCENES: Record<string, WorkName> = {

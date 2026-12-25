@@ -5,13 +5,19 @@ import type { Busy, Hall, OutfitName } from '../types'
 import { act, lengthOf } from '../hooks/hall/acts'
 import { advance, cast, greet, please, resettle, scene, touched } from '../hooks/hall/cast'
 import type { ActName } from '../hooks/hall/acts'
-import type { Cast, Guest } from '../hooks/hall/cast'
-import { about, began, called, ended, news, turned } from '../hooks/hall/deeds'
+import type { Cast } from '../hooks/hall/cast'
+import { doorOf, roomIn } from '../hooks/hall/areas'
+import { number, outfitOf } from '../hooks/hall/clans'
+import type { Clan } from '../hooks/hall/clans'
+import { about, began, called, ended, news, quiet, turned } from '../hooks/hall/deeds'
 import { hourOf } from '../hooks/hall/garden'
-import { latest } from '../hooks/hall/guests'
-import { build, put } from '../hooks/hall/show'
+import { measure, MIDDLE, written } from '../hooks/hall/font'
+import { png, text64 } from '../hooks/hall/png'
+import { build, put, ROOM } from '../hooks/hall/show'
 import type { Show, Size } from '../hooks/hall/show'
-import { words } from '../hooks/hall/words'
+import { tags, words } from '../hooks/hall/words'
+import { sessionsIn, Watch } from '../hooks/hall/watch'
+import type { Files, Session } from '../hooks/hall/watch'
 import { plates } from '../hooks/dojo/hall'
 import { widthOf } from '../hooks/dojo/page'
 import { ticker } from '../hooks/ticker'
@@ -33,12 +39,15 @@ function sizeOf(text: string): { width: number; height: number } {
 }
 
 function fresh(): void { news.deeds = []; news.helpers.clear(); turned('idle', 0); news.used = news.startedAt = 0; news.isRolling = false }
+/** This window alone in the hall, and with others. */
+const SOLO: Clan[] = [{ id: 'own', number: 1, name: 'Claude', news, isOwn: true }]
+const beside = (names: readonly string[]): Clan[] => [...SOLO, ...names.map((name, i): Clan => ({ id: name, number: i + 2, name, news: quiet(), isOwn: false }))]
 /** A hall somebody has just looked into. */
-function opened(size = NIGHT, seed = 7, show = build(size, 'night', 'snow')): { show: Show; on: Cast; pass: (steps: number, guests?: Guest[], isDrawn?: boolean) => void } {
+function opened(size = NIGHT, seed = 7, show = build(size, 'night', 'snow')): { show: Show; on: Cast; pass: (steps: number, clans?: Clan[], isDrawn?: boolean) => void } {
   const on = cast(dice(seed))
   resettle(on, show)
   // drawing it is only needed where that is what is looked at
-  const pass = (steps: number, guests: Guest[] = [], isDrawn = false) => { for (let i = 0; i < steps; i++) { advance(on, show, news, 'shadow', ['fox', 'owl'], guests); if (isDrawn) put(show, scene(on, show)) } }
+  const pass = (steps: number, clans: Clan[] = SOLO, isDrawn = false) => { for (let i = 0; i < steps; i++) { advance(on, show, clans, 'shadow', ['fox', 'owl']); if (isDrawn) put(show, scene(on, show)) } }
   return { show, on, pass }
 }
 const master = (on: Cast) => on.people.find(p => p.who === 'master')
@@ -46,13 +55,14 @@ const does = (id: string, busy: Busy, what = 'a.ts', agent: string | null = null
 
 test('the pictures of the hall cover every window, cell by cell', () => {
   for (const size of SIZES) {
-    const { tiles, plan } = build(size, 'dusk', 'maple')
+    const { tiles, plan, size: shown, left, top } = build(size, 'dusk', 'maple')
+    expect(left >= 0 && top >= 0 && left + shown.columns <= size.columns && top + shown.rows <= size.rows).toBe(true)
     const seen = new Set<string>()
     for (const tile of tiles) {
       expect(sizeOf(tile.png)).toEqual({ width: tile.columns * size.cell.width, height: tile.rows * size.cell.height })
       for (let c = 0; c < tile.columns; c++) for (let r = 0; r < tile.rows; r++) seen.add(`${tile.column + c},${tile.row + r}`)
     }
-    expect(seen.size).toBe(size.columns * size.rows)
+    expect(seen.size).toBe(shown.columns * shown.rows)
     expect(tiles.length < 90).toBe(true)
     // everybody has a place of their own, inside
     const places = plan.stations.map(s => `${s.x},${s.y}`)
@@ -68,7 +78,7 @@ test('only what changed is sent, and what was drawn before is not drawn again', 
   expect(put(show, scene(on, show))).toEqual([]) // the same moment again
   let sent = 0, bytes = 0
   const kept = show.kept.size
-  for (let i = 0; i < 200; i++) { advance(on, show, news, 'shadow', ['fox', 'owl'], []); for (const { png } of put(show, scene(on, show))) { sent += 1; bytes += png.length } }
+  for (let i = 0; i < 200; i++) { advance(on, show, SOLO, 'shadow', ['fox', 'owl']); for (const { png } of put(show, scene(on, show))) { sent += 1; bytes += png.length } }
   expect(sent / 200 < 8).toBe(true)
   expect(bytes / 200 < 24_000).toBe(true)
   expect(show.kept.size - kept < 600).toBe(true)
@@ -150,7 +160,7 @@ test('whoever looks in while work goes on sees all of it, and nothing that is ov
   expect(deeds()).toEqual([['copy', '4'], ['helper', '1'], ['master', null]])
 })
 
-test('helpers and guests come, and go', () => {
+test('helpers come, and go', () => {
   fresh()
   const { on, pass } = opened()
   turned('working', 0)
@@ -158,19 +168,49 @@ test('helpers and guests come, and go', () => {
   pass(10)
   does('1', 'search', 'x', 'h1')
   pass(20)
-  expect(on.people.find(p => p.id === 'h1')?.deed?.busy).toBe('search')
+  expect(on.people.find(p => p.id === 'own/h1')?.deed?.busy).toBe('search')
   expect(news.used).toBe(0) // what a helper uses is its own
   news.helpers.delete('h1')
   pass(60)
-  expect(on.people.some(p => p.id === 'h1')).toBe(false)
-  const guest: Guest = { id: 'g', folder: 'shop', title: '', status: 'busy', since: 0, busy: 'cut', what: 'Edit a.ts' }
-  pass(20, [guest])
-  expect(on.people.find(p => p.id === 'g')?.act).toBe('cut')
-  expect(on.people.find(p => p.id === 'g')?.look.outfit).not.toBe('shadow')
-  pass(20, [{ ...guest, status: 'waiting', busy: null }])
-  expect(on.people.find(p => p.id === 'g')?.act).toBe('wait')
+  expect(on.people.some(p => p.id === 'own/h1')).toBe(false)
+})
+
+test('every window has its ninja, and whoever it sends out is dressed like it', () => {
+  fresh()
+  const { on, show, pass } = opened()
+  const two = beside(['shop']), other = (two[1] as Clan).news
+  turned('working', 0, other)
+  began('9', null, 'Edit', 'cut', { file_path: '/a/till.ts' }, false, other)
+  other.helpers.set('h1', 'look around')
+  pass(30, two)
+  const of = (id: string) => on.people.find(p => p.id === id)
+  expect([of('own')?.act, of('shop')?.act]).toEqual(['think', 'cut'])
+  expect(of('shop')?.look.outfit).not.toBe(of('own')?.look.outfit)
+  expect(of('shop/h1')?.look).toEqual({ ...of('shop')?.look, isShadow: true })
+  const told = words(on, show, two, 60_000)
+  expect(told.labels.find(l => l.id === 'shop')?.text).toContain('2 shop · Edit till.ts')
+  expect(told.labels.find(l => l.id === 'shop/h1')?.text).toContain('2↳ look around')
+  // its plates are written in its own color
+  expect(told.labels.find(l => l.id === 'shop')?.color).toBe(told.labels.find(l => l.id === 'shop/h1')?.color)
+  expect(told.labels.find(l => l.id === 'shop')?.color).not.toBe(told.labels.find(l => l.id === 'own')?.color)
+  expect(told.lines.at(-1)?.text.startsWith('2 ▸')).toBe(true)
+  expect([told.windows, told.working, told.helpers]).toEqual([2, 1, 1])
+  other.needs = 'permission prompt'
+  pass(20, two)
+  expect(of('shop')?.act).toBe('wait')
+  expect(words(on, show, two, 60_000).needs).toBe('2 shop needs you: permission prompt')
+  // its window is closed: it leaves, and takes its own along
   pass(20)
-  expect(on.people.some(p => p.id === 'g')).toBe(false)
+  expect(on.people.map(p => p.clan)).toEqual(['own'])
+})
+
+test('a window keeps its number and its color', () => {
+  const known = new Map<string, number>(), open = (...ids: string[]) => number(known, ids.map(id => ({ id }) as Session))
+  open('a', 'b', 'c')
+  open('a', 'c', 'd')
+  expect([...known]).toEqual([['a', 1], ['b', 2], ['c', 3], ['d', 4]])
+  expect([1, 2, 3].map(n => outfitOf(n, 'shadow'))).toEqual(['shadow', 'wave', 'bamboo'])
+  expect([1, 2].map(n => outfitOf(n, 'wave'))).toEqual(['wave', 'shadow'])
 })
 
 test('whoever wants less motion gets a hall that stands still', () => {
@@ -184,11 +224,11 @@ test('whoever wants less motion gets a hall that stands still', () => {
   expect(master(on)?.act).toBe('cut')
   put(show, scene(on, show))
   let sent = 0
-  for (let i = 0; i < 40; i++) { advance(on, show, news, 'shadow', ['fox', 'owl'], []); sent += put(show, scene(on, show)).length }
+  for (let i = 0; i < 40; i++) { advance(on, show, SOLO, 'shadow', ['fox', 'owl']); sent += put(show, scene(on, show)).length }
   expect(sent).toBe(0)
 })
 
-test('the words stay in the window, and never lie on one another', { timeoutMs: 20_000 }, () => {
+test('the names and the board stay in the window, and no name lies on another', { timeoutMs: 20_000 }, () => {
   for (const size of SIZES) {
     const built = build(size, 'night', 'snow')
     for (const seed of [3, 11]) {
@@ -197,19 +237,61 @@ test('the words stay in the window, and never lie on one another', { timeoutMs: 
       turned('working', 0)
       for (let i = 0; i < 4; i++) news.helpers.set(`h${i}`, `helper number ${i} with a rather long name`)
       for (let i = 0; i < 4; i++) does(`a${i}`, 'read', `a-file-with-a-long-name-${i}.ts`)
-      const guests = ['shop', 'a-very-long-folder-name-indeed', '日本語のフォルダ'].map((folder, i): Guest => ({ id: folder, folder, title: 'x', status: (['busy', 'waiting', 'idle'] as const)[i] ?? 'idle', since: 0, busy: null, what: '' }))
+      const clans = beside(['shop', 'a-very-long-folder-name-indeed', '日本語のフォルダ'])
+      turned('working', 0, clans[1]!.news)
+      clans[2]!.news.needs = 'permission prompt'
       for (let round = 0; round < 12; round++) {
-        pass(9, guests)
-        const { labels, board, lines } = words(on, show, news, 60_000), used = new Set<string>()
-        for (const { x, y, text } of labels) for (let c = x; c < x + widthOf(text); c++) {
-          expect(c >= 0 && c < size.columns && y >= 0 && y < size.rows).toBe(true)
-          expect(used.has(`${c},${y}`)).toBe(false)
-          used.add(`${c},${y}`)
-        }
+        pass(9, clans)
+        const { labels, board, lines } = words(on, show, clans, 60_000)
+        for (const { x, y, columns } of labels) expect(x >= 0 && x + columns <= size.columns && y >= 0 && y < size.rows).toBe(true)
+        // the names themselves, in the terminal's pixels
+        const [, ...names] = tags(on, show, clans, 60_000) // the signpost comes first, under them all
+        expect(names.length).toBe(labels.length)
+        names.forEach((a, i) => {
+          expect(a.x >= 0 && a.x + a.width * a.size <= size.columns * size.cell.width).toBe(true)
+          for (const b of names.slice(i + 1)) expect(Math.abs(a.y - b.y) >= 11 * a.size - 1 || a.x + a.width * a.size <= b.x || b.x + b.width * b.size <= a.x).toBe(true)
+        })
         if (board) { expect(lines.length <= board.height).toBe(true); for (const { text } of lines) expect(widthOf(text) <= board.width).toBe(true) }
       }
-      expect(words(on, show, news, 0).labels.some(l => l.tone === 'gold')).toBe(true)
+      expect(words(on, show, clans, 0).labels.some(l => l.tone === 'gold')).toBe(true)
     }
+  }
+})
+
+test('when indoors is crowded, helpers train in the yard, and the windows keep their ninjas inside', () => {
+  const built = build(NIGHT, 'day', 'snow')
+  fresh()
+  const { on, pass } = opened(NIGHT, 5, built)
+  turned('working', 0)
+  const clans = beside(['shop', 'web', 'api'])
+  for (const [c, clan] of clans.entries()) for (let i = 0; i < 6; i++) clan.news.helpers.set(`h${c}${i}`, `helper ${i}`)
+  pass(40, clans)
+  const inside = on.people.filter(p => p.area === 0), out = on.people.filter(p => p.area > 0)
+  expect(out.length > 0).toBe(true)
+  // indoors takes its share; the windows' own ninjas come in however full it is
+  expect(inside.filter(p => p.who !== 'master').length <= roomIn(built.plans, 0)).toBe(true)
+  expect(on.people.filter(p => p.who === 'master').every(p => p.area === 0)).toBe(true)
+  // the signpost says how many are out there, and the way round ends indoors again
+  expect(doorOf(on, built).text).toContain(`Yard · ${on.people.filter(p => p.area === 1).length}`)
+  const yard = build(NIGHT, 'day', 'snow', 1)
+  expect(doorOf(on, yard).to === 0 || doorOf(on, yard).to === 2).toBe(true)
+  const told = words(on, yard, clans, 60_000)
+  expect([told.area, told.outside, told.board]).toEqual([1, out.length, null])
+  expect(told.labels.every(l => on.people.find(p => p.id === l.id)?.area === 1)).toBe(true)
+  // whoever is in the yard is found there, and not indoors
+  const one = out[0]!
+  expect(touched(on, one.x, one.y - 8, one.area)?.name).toBe(one.name)
+})
+
+test('the yard is drawn whole in every size, hour and season', { timeoutMs: 30_000 }, () => {
+  for (const size of SIZES) for (const [hour, season] of [['day', 'sakura'], ['night', 'fireflies'], ['dusk', 'maple'], ['dawn', 'snow']] as const) {
+    const show = build(size, hour, season, 1), on = cast(dice(9))
+    for (const tile of show.tiles) sizeOf(tile.png)
+    for (let i = 0; i < 24; i++) advance(on, show, SOLO, 'shadow', ['fox'])
+    const items = scene(on, show)
+    expect(items.every(({ x, y, sprite }) => Number.isFinite(x) && Number.isFinite(y) && sprite.width > 0)).toBe(true)
+    for (const { x, y } of show.plan.stations) expect(x >= 0 && x < show.plan.width && y >= 0 && y <= show.plan.height).toBe(true)
+    put(show, items)
   }
 })
 
@@ -240,17 +322,33 @@ test('a deed is told in a few words, and only the last are kept', () => {
   expect(news.deeds.some(d => d.state === 'on')).toBe(false)
 })
 
-test('a transcript tells what a guest is at', () => {
-  const row = (type: string, content: unknown[], isSidechain = false) => JSON.stringify({ type, isSidechain, message: { content } })
-  const read = row('assistant', [{ type: 'text', text: 'Now.' }, { type: 'tool_use', name: 'Read', input: { file_path: '/a/b.ts' } }])
-  expect(latest(`half a li\n${read}\n{"type":"mode"}\n`)).toEqual({ busy: 'read', what: 'Read b.ts' })
-  expect(latest(`x\n${read}\n${row('user', [{ type: 'tool_result', content: 'ok' }])}\n`)?.busy).toBe('think')
-  expect(latest(`x\n${read}\n${row('assistant', [{ type: 'tool_use', name: 'Bash', input: { command: 'ls' } }], true)}\n{"message": brok`)?.what).toBe('Read b.ts')
-  // a running call shows first in a row of its own, before the answer that holds it is written
-  const started = JSON.stringify({ type: 'call-started', toolUseId: 't9', name: 'Bash', input: { command: 'sleep 9' } })
-  expect(latest(`x\n${read}\n${started}\n`)?.what).toBe('Bash sleep 9')
-  expect(latest(`x\n${started}\n${row('user', [{ type: 'tool_result', content: 'ok' }])}\n`)?.busy).toBe('think')
-  expect(latest('nothing here')).toBe(null)
+test('another window is followed through the files it keeps, and only read', async () => {
+  const line = (type: string, content: unknown, more = {}) => `${JSON.stringify({ type, message: { content, ...more } })}\n`
+  const kept: Record<string, string> = {
+    '/c/sessions/7.json': JSON.stringify({ pid: 7, sessionId: 's', cwd: '/w/shop', name: 'shop-9f', nameSource: 'derived', status: 'busy', statusUpdatedAt: 500 }),
+    '/c/sessions/7.key': 'never read',
+    '/c/sessions/8.json': JSON.stringify({ pid: 8, sessionId: 'gone', cwd: '/w/old', status: 'idle' }),
+    '/c/projects/-w-shop/s.jsonl': line('user', 'fix the till') + line('assistant', [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: '/a/till.ts' } }]),
+    '/c/projects/-w-shop/s/subagents/agent-x.meta.json': JSON.stringify({ description: 'look around' }),
+    '/c/projects/-w-shop/s/subagents/agent-x.jsonl': line('assistant', [{ type: 'tool_use', id: 't2', name: 'Grep', input: { pattern: 'total' } }]),
+  }
+  const opened: string[] = []
+  const files: Files = {
+    list: async dir => [...new Set(Object.keys(kept).filter(path => path.startsWith(`${dir}/`)).map(path => path.slice(dir.length + 1).split('/')[0] as string))],
+    stat: async path => (kept[path] === undefined ? null : { size: kept[path].length, mtimeMs: 1000 }),
+    read: async (path, at, length) => { opened.push(path); return (kept[path] ?? '').slice(at, at + length) },
+  }
+  const [session, ...others] = await sessionsIn(files, '/c', async pid => pid === 7)
+  expect([session?.id, session?.folder, session?.title, others.length]).toEqual(['s', 'shop', '', 0]) // a name made from the folder says nothing more
+  const of = quiet(), watch = new Watch(files, '/c', of, 1 << 20)
+  await watch.read(session as Session, 2000)
+  expect([of.claude, of.deeds.map(d => `${d.tool} ${d.what} ${d.agent} ${d.state}`)]).toEqual(['working', ['Read till.ts null on', 'Grep total x on']])
+  expect([...of.helpers]).toEqual([['x', 'look around']])
+  kept['/c/projects/-w-shop/s.jsonl'] += line('user', [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }])
+  kept['/c/projects/-w-shop/s/subagents/agent-x.jsonl'] += line('assistant', [{ type: 'text', text: 'done' }], { stop_reason: 'end_turn' })
+  await watch.read({ ...(session as Session), status: 'idle', since: Date.now() + 1000 }, 3000)
+  expect([of.claude, of.deeds.map(d => d.state), of.helpers.size]).toEqual(['done', ['good', 'good'], 0])
+  expect(opened.some(path => path.endsWith('.key'))).toBe(false)
 })
 
 test('a ninja greets back, and a companion is glad of a hand', () => {
@@ -292,7 +390,7 @@ test('the hall comes to life while it is looked at, and rests when it is left', 
   const FILES: Record<string, string> = {
     '/home/me/.claude/sessions/1.json': JSON.stringify({ pid: 1, sessionId: 'own', cwd: '/home/me/here', status: 'busy' }),
     '/home/me/.claude/sessions/2.json': JSON.stringify({ pid: 2, sessionId: 'other', cwd: '/home/me/shop', status: 'busy', name: 'fix the till' }),
-    '/home/me/.claude/projects/-home-me-shop/other.jsonl': `x\n${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: '/a/till.ts' } }] } })}\n`,
+    '/home/me/.claude/projects/-home-me-shop/other.jsonl': `x\n${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'w1', name: 'Edit', input: { file_path: '/a/till.ts' } }] } })}\n`,
   }
   on('fs.list', (_, e) => { looked.push(e.path); return { value: [{ name: '1.json', kind: 'file' }, { name: '2.json', kind: 'file' }, { name: '2.key', kind: 'file' }] } as never })
   on('fs.exists', () => ({ value: true }))
@@ -311,9 +409,9 @@ test('the hall comes to life while it is looked at, and rests when it is left', 
   expect(sent.length > 20).toBe(true)
   // the other window's Claude is there, by the name of its folder; keys beside the sessions are never opened
   const seen = async () => textOf(await ui.drawn())
-  expect(await seen()).toContain('shop · Edit till.ts')
+  expect(await seen()).toContain('Edit till.ts') // on the board; the names are in the picture
   expect(looked.some(path => path.endsWith('.key'))).toBe(false)
-  expect(textOf(await ui.drawn({ in: 'foot' }))).toContain('Claude rests')
+  expect(textOf(await ui.drawn({ in: 'foot' }))).toContain('1 of 2 windows working')
 
   // away from the hall nothing is drawn, nothing is read
   await ui.key({ key: '2', in: 'dojo' })
@@ -346,17 +444,34 @@ test('the pointer finds who it is on, by the plate first', () => {
   expect([under(props, 10, 8), under(props, 12, 6), under(props, 28, 6), under(props, 9, 7), under(props, 29, 6), under(props, 0, 0)]).toEqual(['a', 'a', 'b', 'b', null, null])
 })
 
-test('the words over the picture have their place, and the one pointed at is told in full', () => {
+test('only the board is written in characters, for a character brings a box of its own with it', () => {
   const spot = { x: 0, y: 0, columns: 1, rows: 1 }
   const hall: Hall = {
-    labels: [{ id: 'a', x: 2, y: 5, columns: 6, text: ' a.ts ', more: ` ${'long '.repeat(9)}`, tone: 'gold', spot }, { id: 'b', x: 50, y: 5, columns: 6, text: ' b.ts ', more: ' b ', tone: 'violet', spot }],
-    pointed: null, board: { x: 3, y: 1, width: 20, height: 3 }, lines: [], crew: [], claude: 'idle', needs: null, used: 0, startedAt: 0, endedAt: 0, helpers: 0, guests: 0,
+    labels: [{ id: 'a', x: 2, y: 5, columns: 6, text: 'a.ts', more: 'long '.repeat(9), tone: 'gold', spot }],
+    pointed: 'a', board: { x: 3, y: 1, width: 20, height: 3 }, lines: [], crew: [], claude: 'idle', needs: null, used: 0, startedAt: 0, endedAt: 0, helpers: 0, windows: 1, working: 0, area: 0, outside: 0,
   }
-  const empty = plates(hall, 60)
-  expect(empty.map(p => p.text)).toEqual(['道場 Dojo', 'Give Claude a task,', 'then come and watch', ' a.ts ', ' b.ts '])
-  const on = plates({ ...hall, pointed: 'a', lines: [{ text: '✓ Read a.ts', tone: 'faint' }] }, 60)
-  expect(on.map(p => p.text.trim())).toEqual(['✓ Read a.ts', 'b.ts', 'long '.repeat(9).trim()])
-  for (const { x, columns, text } of [...empty, ...on]) expect(x >= 0 && x + columns <= 60 && columns === widthOf(text)).toBe(true)
+  expect(plates(hall).map(p => p.text)).toEqual(['道場 Dojo', 'Give Claude a task,', 'then come and watch'])
+  expect(plates({ ...hall, lines: [{ text: '✓ Read a.ts', tone: 'faint' }] }).map(p => p.text)).toEqual(['✓ Read a.ts'])
+  expect(plates({ ...hall, board: null })).toEqual([])
+})
+
+test('names are written in pixels, Vietnamese with its marks, and put into the picture', () => {
+  const inked = (text: string) => written(text, 0xff0000).pixels.filter(color => color === 0xff0000).length
+  // a mark is more ink than the letter alone
+  for (const [bare, marked] of [['a', 'ắ'], ['o', 'ộ'], ['u', 'ữ'], ['D', 'Đ'], ['e', 'ể']] as const) expect(inked(marked) > inked(bare)).toBe(true)
+  // what has no picture of its own is one dot-dot-dot, however long
+  expect(measure('日本語')).toBe(measure('…'))
+  expect(written('Đường dẫn', 0xff0000).width).toBe(measure('Đường dẫn'))
+  expect(MIDDLE > 0).toBe(true)
+  // letters laid over a picture change its file, and only where they are
+  const floor = { width: 8, height: 8, pixels: new Uint32Array(64).fill(0x808080) }
+  const name = { ...written('a', 0xff0000), x: 2, y: 2, size: 2 }
+  const four = { out: 4, art: 1 }, from = { x: 0, y: 0 }
+  const plain = text64(png(floor, 0, 0, 32, 32, four, four, from))
+  expect(text64(png(floor, 0, 0, 32, 32, four, four, from, [name]))).not.toBe(plain)
+  expect(sizeOf(text64(png(floor, 0, 0, 32, 32, four, four, from, [name])))).toEqual({ width: 32, height: 32 })
+  // a hall shown a number of times that is not whole has a piece of the asked size all the same
+  expect(sizeOf(text64(png(floor, 5, 5, 27, 22, { out: 27, art: 8 }, { out: 22, art: 8 }, from)))).toEqual({ width: 27, height: 22 })
 })
 
 /** The dojo in a window of its own, with what the terminal says to each picture. */
@@ -438,4 +553,62 @@ test('it comes to life however long its first drawing takes', async ($, on) => {
   await pass(2)
   expect(await pass(20) > 5).toBe(true)
   await ui.unmount()
+})
+
+test('docked, the hall stands beside the chat and leaves the keyboard to the prompt box', async ($, on) => {
+  const { ui, pass, opened } = await entered($, on, () => ({}))
+  await $.command.run({ command: 'dojo', args: 'dock', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } } as never)
+  expect(opened).toEqual(['full', undefined])
+  await ui.redraw({ ...PANE.props, isFocused: false, placement: 'dock', bodyColumns: 72, scroll: { offset: 0, bodyRows: 30 } })
+  await pass(4)
+  const tree = JSON.stringify(await ui.drawn())
+  expect([tree.includes('"Image"'), tree.includes('./dojo.tsx'), tree.includes('"Input"'), tree.includes('autoFocus')]).toEqual([true, false, false, false])
+  expect(await pass(20) > 5).toBe(true)
+  await ui.unmount()
+})
+
+test('words for another window go to it by its number, and only the person\'s own', async ($, on) => {
+  mock.env(on, { HOME: '/home/me' })
+  mock.store(on, {})
+  const FILES: Record<string, string> = {
+    '/home/me/.claude/sessions/1.json': JSON.stringify({ pid: 1, sessionId: 'own', cwd: '/home/me/here', startedAt: 1 }),
+    '/home/me/.claude/sessions/2.json': JSON.stringify({ pid: 2, sessionId: 'other', cwd: '/home/me/shop', startedAt: 2 }),
+  }
+  on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ID: 'own' } }))
+  on('fs.list', () => ({ value: [{ name: '1.json', kind: 'file' }, { name: '2.json', kind: 'file' }] } as never))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', (_, e) => ({ value: { size: FILES[e.path]?.length ?? 0, mtimeMs: 0 } }) as never)
+  on('fs.read', (_, e) => ({ value: FILES[e.path] ?? '' }))
+  const sent: { to: string; text: string }[] = []
+  on('session.send', (_, e) => { sent.push({ to: e.to, text: e.text }); return { isDelivered: true } })
+  const tell = async (args: string, kind = 'composer') => (await $.command.run({ command: 'tell', args, origin: { kind }, presentation: { isFullscreen: true, columns: 92 } } as never)).text ?? ''
+  expect(await tell('')).toContain('2  shop')
+  expect(await tell('2 run the tests')).toContain('Sent to 2 shop: “run the tests”')
+  expect(sent.map(m => m.text)).toEqual(['run the tests'])
+  expect(sent[0]?.to).toContain('other')
+  expect(await tell('1 hello')).toContain('this window')
+  expect(await tell('7 hello')).toContain('no window 7')
+  expect(await tell('2 /compact')).toContain('only runs in the window')
+  expect(await tell('2 hi', 'plugin')).toContain('for you to type')
+  expect(sent.length).toBe(1)
+})
+
+test('a larger or smaller window shows the same hall, only larger or smaller', () => {
+  const windows = [[174, 42, 11, 23], [87, 40, 11, 23], [87, 20, 11, 23], [75, 30, 11, 24], [136, 31, 8, 18], [62, 24, 9, 19], [230, 30, 8, 18]].map(([columns, rows, width, height]) => ({ columns, rows, cell: { width, height } }) as Size)
+  const halls = windows.map(size => build(size, 'day', 'snow'))
+  const things = ({ plan }: Show) => JSON.stringify([plan.width, plan.things, plan.lamps, plan.stations.map(s => `${s.kind} ${s.x}`)])
+  for (const hall of halls) {
+    // the same things, each as far from the left as ever; only how deep the floor is goes by the window's shape
+    expect(things(hall)).toBe(things(halls[0] as Show))
+    const { size: { columns, rows, cell }, region, plan, scale } = hall
+    expect(plan.height >= ROOM.height).toBe(true)
+    // no empty band above or below, except in a window taller than twice the hall
+    expect(region.rows - rows <= 1 || plan.height === ROOM.height * 2).toBe(true)
+    // nothing is squeezed: as many of the terminal's pixels to one of the hall's both ways, by half a cell at the most
+    expect(Math.abs(scale.y - scale.x) * plan.height <= cell.height / 2 + 1 || region.rows === rows).toBe(true)
+    expect(columns <= region.columns && rows <= region.rows).toBe(true)
+  }
+  // the dock of `claude --dojo`: tall and narrow, filled to the last row
+  const dock = halls[3] as Show
+  expect(dock.region.rows - dock.size.rows <= 1 && dock.plan.height > 400).toBe(true)
 })

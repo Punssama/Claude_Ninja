@@ -1,5 +1,5 @@
 # Claude Ninja, for PowerShell.
-#   claude --dojo   open Claude Code straight onto the dojo (its Prompt tab); without --dojo, claude is as ever
+#   claude --dojo   open Claude Code with the dojo docked beside its prompt box; without --dojo, claude is as ever
 #   dojo            the training hall on its own (needs a terminal that shows kitty pictures)
 function claude {
   $real = (Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source

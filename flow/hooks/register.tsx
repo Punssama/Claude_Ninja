@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { chat, welcome } from './chat'
+import { welcome } from './arrive'
 import { C, gradient, mix } from './paint'
 import { count, dayOf, promptTimes } from './stats'
 import type { Stats } from './stats'
@@ -8,6 +8,7 @@ import { standing } from './rank'
 import { dashboard, drawnFor, rowsOf } from './dashboard'
 import { fold } from './fold'
 import { gate } from './gate'
+import { tell } from './tell'
 import { fresh, live } from './live'
 import { coveredNow, pulseNow } from './pulse'
 import { looks } from './choices'
@@ -65,7 +66,7 @@ async function redraw($: EngineInterface, width: number): Promise<string | null>
 }
 
 export const register: Register = on => {
-  chat(on)
+  tell(on)
   mascots(on)
   gate(on)
 

@@ -201,3 +201,26 @@ export const fire = (frame: number): Sprite => once(`fire${frame % 4}`, 20, 18, 
   for (let k = 0; k < 5; k++) { const high = [7, 11, 13, 10, 6][(k + (f % 2)) % 5] as number, x = 2 + k * 3; rect(on, x, 16 - high, 3, high, 0xd8432c); rect(on, x, 17 - Math.round(high * 0.7), 3, Math.round(high * 0.7), 0xff8c42); if (k > 0 && k < 4) rect(on, x, 17 - Math.round(high * 0.4), 3, Math.round(high * 0.4), 0xffd166) }
   dot(on, 4 + f * 3, 1 + f, 0xffb35c)
 }, null)
+
+/** A low table with its pot, and a stool with a cushion on either side. */
+export const table = (): Sprite => once('table', 44, 20, on => {
+  for (const x of [1, 35]) { rect(on, x, 13, 8, 2, RED); rect(on, x, 15, 8, 2, WOOD.base); rect(on, x + 1, 17, 1, 3, WOOD.dark); rect(on, x + 6, 17, 1, 3, WOOD.dark) }
+  rect(on, 11, 9, 22, 3, WOOD.lit); rect(on, 11, 9, 22, 1, WOOD.glow); rect(on, 11, 12, 22, 1, WOOD.deep); rect(on, 13, 13, 2, 7, WOOD.dark); rect(on, 29, 13, 2, 7, WOOD.dark)
+  oval(on, 21, 5, 4, 3, 0x2f5d8c); rect(on, 19, 1, 5, 2, 0x5b80a8); rect(on, 25, 4, 3, 1, 0x2f5d8c); rect(on, 28, 6, 3, 3, PAPER); rect(on, 13, 6, 3, 3, PAPER)
+})
+/** A post bound in straw, to strike; `hit` pushes it. */
+export const post = (hit = 0): Sprite => once(`post${hit}`, 18, 36, on => {
+  rect(on, 2, 31, 14, 4, WOOD.dark); rect(on, 2, 31, 14, 1, WOOD.lit)
+  const x = 6 + hit
+  rect(on, x, 3, 6, 29, WOOD.base); rect(on, x, 3, 1, 29, WOOD.glow); rect(on, x + 5, 3, 1, 29, WOOD.dark)
+  rect(on, x - 1, 6, 8, 13, 0xd9b36a); for (let y = 8; y < 18; y += 3) rect(on, x - 1, y, 8, 1, 0x9c7a3e); rect(on, x - 1, 6, 1, 13, 0xf0d79a); rect(on, x, 21, 6, 2, RED)
+})
+/** A wooden signpost that words are written on. */
+export const sign = (wide: number, high: number): Sprite => once(`sign${wide}x${high}`, wide, high + 4, on => {
+  rect(on, 3, high - 1, 2, 5, WOOD.dark); rect(on, wide - 5, high - 1, 2, 5, WOOD.dark)
+  rect(on, 0, 0, wide, high, WOOD.dark); rect(on, 1, 1, wide - 2, high - 2, 0x3a2118); rect(on, 0, 0, wide, 1, WOOD.glow); dot(on, 1, 1, GOLD); dot(on, wide - 2, 1, GOLD)
+})
+/** A petal, a leaf, a flake or a firefly near the ground. */
+export const mote = (color: number, turn: 0 | 1): Sprite => once(`mote${color}/${turn}`, 3, 3, on => {
+  if (turn === 0) rect(on, 0, 1, 3, 1, color); else { rect(on, 1, 0, 1, 3, color); dot(on, 0, 1, color) }
+}, null)

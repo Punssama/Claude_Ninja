@@ -1,6 +1,6 @@
 # Claude Ninja, for bash and zsh.
-#   claude --dojo   open Claude Code straight onto the dojo (its Prompt tab); without --dojo, claude is as ever
-#   dojo            the training hall on its own, watching the Claude Code windows that are open
+#   claude --dojo   open Claude Code with the dojo docked beside its prompt box; without --dojo, claude is as ever
+#   dojo            the training hall on its own, with every open Claude Code window in it
 claude() {
   local -a args
   local dojo= literal= first a

@@ -32,7 +32,10 @@ export type News = {
   needs: string | null
   isRolling: boolean
 }
-export const news: News = { deeds: [], helpers: new Map(), claude: 'idle', startedAt: 0, endedAt: 0, used: 0, needs: null, isRolling: false }
+/** Nothing heard yet. */
+export const quiet = (): News => ({ deeds: [], helpers: new Map(), claude: 'idle', startedAt: 0, endedAt: 0, used: 0, needs: null, isRolling: false })
+/** This session's own; what other windows do is kept in news of their own. */
+export const news: News = quiet()
 
 const MOST = 30 // deeds that are kept
 let serial = 0
@@ -52,21 +55,21 @@ export function about(tool: string, input: Readonly<Record<string, unknown>>): s
 /** The name of a tool as it is said here. */
 export const called = (tool: string): string => (tool.startsWith('mcp__') ? tool.split('__').slice(2).join(' ') || tool : tool)
 
-export function began(id: string, agent: string | null, tool: string, busy: Busy, input: Readonly<Record<string, unknown>>, isTest: boolean): void {
+export function began(id: string, agent: string | null, tool: string, busy: Busy, input: Readonly<Record<string, unknown>>, isTest: boolean, to: News = news): void {
   serial += 1
-  if (agent === null) news.used += 1
-  const isBeside = news.deeds.some(d => d.agent === agent && d.state === 'on')
-  news.deeds.push({ serial, id, agent, busy, tool: called(tool), what: about(tool, input), state: 'on', isBeside, isTest })
-  if (news.deeds.length > MOST) news.deeds.splice(0, news.deeds.length - MOST)
+  if (agent === null) to.used += 1
+  const isBeside = to.deeds.some(d => d.agent === agent && d.state === 'on')
+  to.deeds.push({ serial, id, agent, busy, tool: called(tool), what: about(tool, input), state: 'on', isBeside, isTest })
+  if (to.deeds.length > MOST) to.deeds.splice(0, to.deeds.length - MOST)
 }
-export function ended(id: string, isGood: boolean): void {
-  const deed = news.deeds.findLast(d => d.id === id && d.state === 'on')
+export function ended(id: string, isGood: boolean, of: News = news): void {
+  const deed = of.deeds.findLast(d => d.id === id && d.state === 'on')
   if (deed) deed.state = isGood ? 'good' : 'bad'
 }
-export function turned(to: News['claude'], now = Date.now()): void {
-  news.claude = to
-  news.needs = null
-  if (to === 'working') { news.startedAt = now; news.used = 0 } else news.endedAt = now
+export function turned(to: News['claude'], now = Date.now(), of: News = news): void {
+  of.claude = to
+  of.needs = null
+  if (to === 'working') { of.startedAt = now; of.used = 0 } else of.endedAt = now
   // what never said that it ended has ended now
-  for (const deed of news.deeds) if (deed.agent === null && deed.state === 'on') deed.state = 'good'
+  for (const deed of of.deeds) if (deed.agent === null && deed.state === 'on') deed.state = 'good'
 }

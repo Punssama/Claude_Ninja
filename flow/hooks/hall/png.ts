@@ -1,7 +1,10 @@
 // Pictures for the terminal: a piece of the hall as a small PNG file. The hall is drawn in large square
 // pixels, and a piece has the size of its cells in the terminal's own pixels, for kitty would blur what it
-// has to scale. That repeats every pixel and every row, which is what the packing below looks for: a run
+// has to scale: each of the hall's pixels is repeated as it is, however many times the window's size asks
+// for. That repeats pixels and rows, which is what the packing below looks for: a run
 // of one color, and what already stood in the row above. So a piece takes some hundred bytes.
+// Letters lie over the picture in smaller pixels of their own, and are put in as the rows are made.
+import { NONE } from './brush'
 
 const TABLE = Int32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; return c })
 function crc(bytes: Uint8Array, from: number, to: number): number {
@@ -42,12 +45,20 @@ let age = 0
 
 /** A picture in square pixels, `0xRRGGBB` each. */
 export type Picture = { width: number; height: number; pixels: Uint32Array }
+/** A picture laid over, from (`x`, `y`) of the piece in the terminal's pixels, each of its own `size` across and down. */
+export type Over = Picture & { x: number; y: number; size: number }
+
+/** How large the hall is shown, one way: `out` of the terminal's pixels hold `art` of its own, whole numbers both. */
+export type Ratio = { out: number; art: number }
+/** Which of the hall's pixels a pixel of the terminal shows, and the terminal's first that shows one of the hall's. */
+const shows = (at: number, { out, art }: Ratio): number => Math.floor((at * art) / out)
+const starts = (at: number, { out, art }: Ratio): number => Math.ceil((at * out) / art)
 
 /**
- * The piece of `picture` from (`x`, `y`), `width` by `height` of the terminal's pixels, as a PNG file.
- * Every pixel of the picture is `scale` of the terminal's across and down; `x` and `y` count the terminal's.
+ * A piece of the hall, `width` by `height` of the terminal's pixels, as a PNG file. (`x`, `y`) is where it
+ * starts among the terminal's pixels of the whole hall; `picture` holds the hall's pixels from `origin` on.
  */
-export function png(picture: Picture, x: number, y: number, width: number, height: number, scale: number): Uint8Array {
+export function png(picture: Picture, x: number, y: number, width: number, height: number, across: Ratio, down: Ratio, origin: { x: number; y: number }, over: readonly Over[] = []): Uint8Array {
   const wide = width + 1, { pixels } = picture
   const room = 1100 + ((wide * height * 9) >> 3)
   if (out.length < room) out = new Uint8Array(room * 2)
@@ -93,26 +104,44 @@ export function png(picture: Picture, x: number, y: number, width: number, heigh
     }
   }
 
+  /** Where the color stands in the table. */
+  const indexed = (color: number): number => {
+    let slot = (Math.imul(color, 0x9e3779b1) >>> 21) & (SLOTS - 1)
+    while (slotAge[slot] === age && slotColor[slot] !== color) slot = (slot + 1) & (SLOTS - 1)
+    if (slotAge[slot] !== age) {
+      // more colors than a picture may have are drawn in the last one; nothing here comes near that
+      slotAge[slot] = age; slotColor[slot] = color; slotIndex[slot] = Math.min(255, colors)
+      if (colors < 256) { const p = paletteAt + 8 + colors * 3; out[p] = color >>> 16; out[p + 1] = color >>> 8; out[p + 2] = color; colors += 1 }
+    }
+    return slotIndex[slot] as number
+  }
+
   let from = 0
   while (from < height) {
-    const py = Math.floor((y + from) / scale)
-    const until = Math.min(height, (py + 1) * scale - y)
+    const py = shows(y + from, down) - origin.y
+    let until = Math.min(height, starts(py + origin.y + 1, down) - y)
+    // rows are alike only as far as neither the picture nor what lies over it goes on to its next row
+    for (const top of over) {
+      if (from < top.y) until = Math.min(until, top.y)
+      else if (from < top.y + top.height * top.size) until = Math.min(until, top.y + (Math.floor((from - top.y) / top.size) + 1) * top.size)
+    }
     const line = py * picture.width
     row[0] = 0
-    let px = Math.floor(x / scale), left = (px + 1) * scale - x
     for (let i = 1; i < wide;) {
-      const color = (py < picture.height && px < picture.width ? pixels[line + px] : 0) as number
-      let slot = (Math.imul(color, 0x9e3779b1) >>> 21) & (SLOTS - 1)
-      while (slotAge[slot] === age && slotColor[slot] !== color) slot = (slot + 1) & (SLOTS - 1)
-      if (slotAge[slot] !== age) {
-        // more colors than a picture may have are drawn in the last one; nothing here comes near that
-        slotAge[slot] = age; slotColor[slot] = color; slotIndex[slot] = Math.min(255, colors)
-        if (colors < 256) { const p = paletteAt + 8 + colors * 3; out[p] = color >>> 16; out[p + 1] = color >>> 8; out[p + 2] = color; colors += 1 }
-      }
-      const value = slotIndex[slot] as number
-      const end = Math.min(wide, i + left)
+      const px = shows(x + i - 1, across) - origin.x
+      const value = indexed((py < picture.height && px < picture.width ? pixels[line + px] : 0) as number)
+      const end = Math.min(wide, 1 + starts(px + origin.x + 1, across) - x)
       while (i < end) row[i++] = value
-      px += 1; left = scale
+    }
+    for (const top of over) {
+      const r = Math.floor((from - top.y) / top.size)
+      if (r < 0 || r >= top.height) continue
+      for (let c = 0; c < top.width; c++) {
+        const color = top.pixels[r * top.width + c] as number
+        if (color === NONE) continue
+        const a = Math.max(0, top.x + c * top.size), b = Math.min(width, top.x + (c + 1) * top.size)
+        if (b > a) row.fill(indexed(color), 1 + a, 1 + b)
+      }
     }
     for (let i = 0; i < wide;) {
       let same = 0

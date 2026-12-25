@@ -1,8 +1,8 @@
 # Claude Ninja
 
-**A samurai look for Claude Code**: a ninja that acts out what Claude is doing, shadow clones for its subagents, companions, an animated dashboard and a training dojo you can watch. Every part can be switched off.
+**A samurai look for Claude Code**: a ninja that acts out what Claude is doing, shadow clones for its subagents, companions, an animated dashboard, and one training dojo where every open Claude Code window trains together. Every part can be switched off.
 
-Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang làm, mỗi subagent là một phân thân, có thú đồng hành, dashboard chuyển động và một võ đường (Dojo) để ngồi xem. Phần nào không thích thì tắt, về lại Claude gốc.
+Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang làm, mỗi subagent là một phân thân, có thú đồng hành, dashboard chuyển động và một Dojo chung, nơi mọi cửa sổ Claude đang mở cùng tập để bạn ngồi xem. Phần nào không thích thì tắt, về lại Claude gốc.
 
 ![Màn hình chào](docs/screenshots/welcome.png)
 
@@ -14,7 +14,7 @@ Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang
 | Ninja cạnh ô nhập | Viết cuộn giấy khi bạn gõ, rèn kiếm khi Claude nghĩ, diễn riêng cho từng loại công cụ (đọc, tìm, sửa, chạy lệnh…) |
 | Phân thân | Mỗi subagent Claude gọi ra là một phân thân đứng cạnh |
 | Thú đồng hành | Tối đa 3 con trong 7 con: đệ tử, cáo, shiba, mèo, cóc, cú, rồng |
-| Dojo (`/dojo`) | Sảnh tập bằng pixel art, ô nhập prompt thu nhỏ, phòng chọn thú, trang phục, mùa, thành tích và cài đặt |
+| Dojo (`/dojo`) | Một sảnh tập pixel art và sân ngoài trời theo mùa cho mọi cửa sổ Claude đang mở, phòng chọn thú, trang phục, mùa, thành tích và cài đặt |
 | Dashboard | Giới hạn 5 giờ, context, giới hạn tuần, model, việc đang làm, chi phí |
 | Lặt vặt | Màu Samurai, hoa/đom đóm/lá/tuyết rơi theo mùa, chữ chờ theo phong cách võ đường, vạch đỏ ở prompt của bạn, tiêu đề cho khối code |
 
@@ -77,8 +77,8 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | Lệnh | Tác dụng |
 | --- | --- |
 | `claude` | Claude Code như thường, có giao diện ninja |
-| `claude --dojo` | Mở Claude thẳng vào tab **Prompt** của Dojo. Kèm được các flag khác, ví dụ `claude --dojo --model opus` |
-| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, xem các cửa sổ Claude đang chạy. Chỉ đọc, không tác động gì tới chúng. Cần kitty hoặc Ghostty, không chạy trong tmux |
+| `claude --dojo` | Mở Claude với Dojo ghép cạnh ô prompt. Kèm được các flag khác, ví dụ `claude --dojo --model opus` |
+| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Chỉ đọc, không tác động gì tới chúng. Cần kitty hoặc Ghostty, không chạy trong tmux |
 
 ### Trong Claude Code
 
@@ -86,34 +86,61 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | --- | --- |
 | `/dojo` | Tab bạn xem lần trước (Claude đang làm thì mở sảnh tập) |
 | `/dojo dojo` | Sảnh tập |
-| `/dojo prompt` | Ô nhập prompt cạnh sảnh tập |
+| `/dojo yard` | Ra thẳng sân ngoài trời |
+| `/dojo dock` | Ghép sảnh tập cạnh ô prompt (giống `claude --dojo`) |
+| `/dojo close` | Cất Dojo đi |
 | `/dojo companions` | Chọn thú đồng hành |
 | `/dojo outfit` | Chọn trang phục |
 | `/dojo season` | Chọn thứ rơi ngoài cửa sổ |
 | `/dojo scrolls` | Cuộn thành tích |
 | `/dojo settings` | Bật/tắt từng phần |
+| `/tell 2 <lời nhắn>` | Gửi lời nhắn cho Claude ở cửa sổ số 2. Gõ `/tell` không kèm gì để xem danh sách cửa sổ |
 
 ### Phím trong Dojo
 
 | Phím | Tác dụng |
 | --- | --- |
-| `1` đến `7` | Chuyển tab (hoặc bấm chuột vào tên tab) |
+| `1` đến `6` | Chuyển tab (hoặc bấm chuột vào tên tab) |
 | Mũi tên, `h` `j` `k` `l` | Di chuyển lựa chọn |
 | `Enter`, `Space`, bấm chuột | Chọn hoặc bật/tắt |
 | `t` | Đổi ánh sáng sảnh tập |
+| `y` | Qua lại giữa sảnh và sân (hoặc bấm biển chỉ đường trong tranh) |
 | `Esc` | Về lại Claude |
 
-Ở tab Prompt, bàn phím dành cho ô nhập, nên đổi tab bằng chuột.
+Lệnh `dojo` riêng: `q`/`Esc` thoát, `t` đổi ánh sáng, `y` ra sân, bấm vào ai đó để chào.
 
-Lệnh `dojo` riêng: `q`/`Esc` thoát, `1`–`9` hoặc `Tab` xem cửa sổ khác, `0` tự theo cửa sổ đang làm, `t` đổi ánh sáng, bấm vào ai đó để chào.
+## Một Dojo cho mọi cửa sổ
 
-![Sảnh tập: ninja và hai phân thân](docs/screenshots/dojo.png)
+Mỗi cửa sổ Claude Code đang mở có một ninja trong cùng một sảnh, kèm **số** và **màu** riêng. Subagent (phân thân) mà nó gọi ra mặc cùng màu và mang cùng số, có thêm dấu `›`, nên nhìn là biết của ai.
 
-![Tab Prompt](docs/screenshots/prompt.png)
+![Sảnh tập: ba cửa sổ Claude và các phân thân](docs/screenshots/dojo.png)
+
+Cửa sổ to hay nhỏ, toàn màn hình hay ghép cạnh ô prompt, đều là cùng một căn phòng: chỉ tranh phóng to hay thu nhỏ. Khung nào cao hơn căn phòng (như khung bên phải của `claude --dojo`) thì sàn kéo dài xuống cho kín, đồ đạc vẫn vậy. Cửa sổ quá nhỏ (dưới khoảng 500×260 điểm ảnh) thì dùng một phòng gọn hơn.
+
+## Sân ngoài trời
+
+Khi sảnh đã đông (khoảng 12 người), subagent mới ra tập ở sân sau, nên đứng không chen nhau. Ninja chính của mỗi cửa sổ luôn ở trong nhà. Sân đông nữa thì mở thêm sân.
+
+Biển gỗ ở góc phải đưa bạn qua lại, và cho biết ngoài đó đang có bao nhiêu người. Cũng có thể bấm `y` hoặc gõ `/dojo yard`.
+
+Sân đổi theo mùa và giờ thật: hoa anh đào, đom đóm, lá phong, hoặc tuyết với ao đóng băng và người tuyết. Đèn đá và đống lửa sáng khi trời tối.
+
+![Sân ngoài trời mùa tuyết](docs/screenshots/yard.png)
+
+## `claude --dojo`: ra lệnh cho các cửa sổ
+
+Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110 cột thì nằm bên phải, hẹp hơn thì nằm ngay trên), nên menu `/`, `@file` và lịch sử dùng như bình thường.
+
+![Dojo ghép cạnh ô prompt](docs/screenshots/prompt.png)
+
+- Gõ bình thường là hỏi Claude ở cửa sổ này.
+- `/tell 2 chạy lại test giúp tôi` gửi lời nhắn sang cửa sổ số 2. Bấm vào ninja của cửa sổ đó thì `/tell 2 ` được điền sẵn.
+- Claude bên kia nhận nó như tin nhắn từ một phiên khác (`Message from @…`), làm trong phạm vi quyền của chính nó. Câu trả lời và các hộp xin quyền nằm ở cửa sổ đó.
+- `/tell` chỉ chuyển lời nhắn, không chạy được lệnh `/…` ở cửa sổ khác.
 
 ## Bật/tắt từng phần
 
-`/dojo settings` (tab 7). Lựa chọn được nhớ cho mọi phiên.
+`/dojo settings` (tab 6). Lựa chọn được nhớ cho mọi phiên.
 
 ![Tab Settings](docs/screenshots/settings.png)
 

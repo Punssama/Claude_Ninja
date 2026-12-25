@@ -1,15 +1,18 @@
-// Who is in the hall and what each of them is doing there. Claude's own ninja goes from place to place with
-// every tool; when it needs more hands it has shadows, and every helper it sent out is one too. Whoever has
-// Claude open in another window comes as a guest. Time is counted in steps, an eighth of a second each.
-import type { Busy, OutfitName, PetName } from '../../types'
+// Who is in the hall and what each of them is doing there. Every open window of Claude Code has its ninja
+// there, and it goes from place to place with every tool; when it needs more hands it has shadows, and every
+// helper it sent out is one too, dressed like it. Time is counted in steps, an eighth of a second each.
+import type { OutfitName, PetName } from '../../types'
 import { act, atRest, lengthOf, running } from './acts'
 import type { ActName, Kind, Station } from './acts'
+import { areaFor, doorOf } from './areas'
+import { outfitOf } from './clans'
+import type { Clan } from './clans'
 import type { Deed, News } from './deeds'
 import { friend } from './friends'
-import { falling } from './garden'
+import { LAND } from './garden'
 import type { Look } from './ninja'
 import type { Show } from './show'
-import { bubble, floating, puff, PUFFS, said, standing } from './things'
+import { bubble, floating, mote, puff, PUFFS, said, sign, standing } from './things'
 import type { Item } from './things'
 import type { Sprite } from './brush'
 
@@ -17,15 +20,19 @@ const DWELL = 14 // steps a deed is shown, however short it was
 const LEAST = 7 // and where the next one waits already
 const PONDER = 26 // how long it stands and thinks before it goes back to its cushion
 const MOST_COPIES = 5
+const MOST_HELPERS = 6 // of one window, that are shown
 const FALL_EVERY = 90
 const STRIDE = { x: 11, y: 6 }
 const FAR = 130 // from here on it goes through smoke
 
-/** Somebody from another window. */
-export type Guest = { id: string; folder: string; title: string; status: 'busy' | 'waiting' | 'idle'; since: number; busy: Busy | null; what: string }
 export type Person = {
   id: string
-  who: 'master' | 'copy' | 'helper' | 'guest'
+  who: 'master' | 'copy' | 'helper'
+  /** Whose window it belongs to, and that window's number. */
+  clan: string
+  number: number
+  /** Where it trains: 0 indoors, else in a yard. */
+  area: number
   look: Look
   name: string
   x: number
@@ -44,7 +51,6 @@ export type Person = {
   /** It cannot be seen before this step, for it is on its way through smoke. */
   hiddenTo: number
   isLeaving: boolean
-  guest: Guest | null
   /** When it takes up something else while it is free. */
   until: number
 }
@@ -53,37 +59,40 @@ export type Cast = {
   step: number
   people: Person[]
   pets: Pet[]
-  smoke: { x: number; y: number; since: number; isBlue: boolean }[]
-  /** The last deed it has heard of. */
-  heard: number
+  smoke: { x: number; y: number; since: number; isBlue: boolean; area: number }[]
+  /** Of each window: the last deed heard of, and what its Claude was at. */
+  of: Map<string, { heard: number; claude: News['claude'] }>
   /** Whether somebody has just looked in. */
   isFresh: boolean
   fellAt: number
   isCalm: boolean
-  claude: News['claude']
-  weather: Sprite[]
   random: () => number
 }
 
 /** Where something is best done; the last resort is the open floor. */
 const PLACES: Partial<Record<ActName, readonly Kind[]>> = {
   think: ['cushion'], fan: ['cushion'], read: ['desk', 'stamp'], stamp: ['stamp', 'desk'], search: ['cabinet'], crane: ['window'], cut: ['bamboo'], seal: ['circle'],
-  target: ['target'], dummy: ['dummy'], tea: ['hearth'],
+  target: ['target'], dummy: ['dummy', 'post'], tea: ['hearth', 'table'],
 }
+/** Where one can stand about when its own kind of place is taken: what is there stands beside, not underfoot. */
+const SPARE: readonly Kind[] = ['floor', 'circle', 'post', 'dummy', 'bamboo']
 /** Where the ninja stands at a place, from the middle of it. */
 const FEET: Partial<Record<ActName, readonly [number, number]>> = { cut: [-6, 0], read: [0, -5], stamp: [0, -5], tea: [-27, 0], target: [-6, 0] }
 
-export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], heard: 0, isFresh: true, fellAt: -FALL_EVERY, isCalm: false, claude: 'idle', weather: [], random })
+export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, random })
 
-const born = (id: string, who: Person['who'], look: Look, name: string, step: number): Person => ({ id, who, look, name, x: 0, y: 0, at: null, act: 'stand', since: step, way: null, deed: null, next: null, once: null, hiddenTo: 0, isLeaving: false, guest: null, until: 0 })
+const born = (id: string, who: Person['who'], clan: Pick<Clan, 'id' | 'number'>, look: Look, name: string, step: number): Person => ({ id, who, clan: clan.id, number: clan.number, area: 0, look, name, x: 0, y: 0, at: null, act: 'stand', since: step, way: null, deed: null, next: null, once: null, hiddenTo: 0, isLeaving: false, until: 0 })
+const handsOf = (clan: string, agent: string) => `${clan}/${agent}`
 
 /** A free place for this, the nearest of the best kind. */
-function placeFor(on: Cast, { plan }: Show, person: Person, name: ActName): Station {
-  const taken = new Set(on.people.filter(p => p !== person && !p.isLeaving).map(p => p.at))
+function placeFor(on: Cast, { plans }: Show, person: Person, name: ActName): Station {
+  const plan = plans[person.area === 0 ? 0 : 1]
+  const taken = new Set(on.people.filter(p => p !== person && !p.isLeaving && p.area === person.area).map(p => p.at))
   const free = plan.stations.filter(s => !taken.has(s))
   const far = (s: Station) => Math.abs(s.x - person.x) + Math.abs(s.y - person.y) * 2
   // a shadow leaves the cushion to the master
-  for (const kind of [...(PLACES[name] ?? []), 'floor'] as const) {
+  // (the mats of a yard are anybody's)
+  for (const kind of [...(PLACES[name] ?? []), ...SPARE, ...(person.area > 0 ? ['cushion' as const] : [])]) {
     const best = free.filter(s => s.kind === kind).sort((a, b) => far(a) - far(b))[0]
     if (best) return best
   }
@@ -111,8 +120,8 @@ function go(on: Cast, show: Show, person: Person, name: ActName): void {
   const far = Math.abs(x - person.x) + Math.abs(y - person.y) * 2
   if (on.isCalm) { begin(on, person, name); return }
   if (isNew || far > FAR) {
-    if (!isNew) on.smoke.push({ x: person.x, y: person.y, since: on.step, isBlue: person.look.isShadow })
-    on.smoke.push({ x, y, since: on.step + (isNew ? 0 : 3), isBlue: person.look.isShadow })
+    if (!isNew) on.smoke.push({ x: person.x, y: person.y, since: on.step, isBlue: person.look.isShadow, area: person.area })
+    on.smoke.push({ x, y, since: on.step + (isNew ? 0 : 3), isBlue: person.look.isShadow, area: person.area })
     begin(on, person, name)
     person.since = person.hiddenTo = on.step + (isNew ? 2 : 5)
   } else { person.way = { x, y, act: name }; person.since = on.step }
@@ -120,7 +129,7 @@ function go(on: Cast, show: Show, person: Person, name: ActName): void {
 function leave(on: Cast, person: Person): void {
   if (person.isLeaving) return
   person.isLeaving = true
-  if (!on.isCalm) on.smoke.push({ x: person.x, y: person.y, since: on.step, isBlue: person.look.isShadow })
+  if (!on.isCalm) on.smoke.push({ x: person.x, y: person.y, since: on.step, isBlue: person.look.isShadow, area: person.area })
   person.hiddenTo = Infinity
   person.until = on.step + 1
 }
@@ -135,8 +144,8 @@ function take(on: Cast, show: Show, person: Person, deed: Deed): void {
   go(on, show, person, deed.busy === 'think' ? 'seal' : deed.busy)
 }
 /** Gives a deed to whoever has a hand free: one after the other to the same, and to a shadow what goes on beside. */
-function handOut(on: Cast, show: Show, deed: Deed, look: Look): void {
-  const person = on.people.find(p => p.id === (deed.agent ?? 'master') && !p.isLeaving)
+function handOut(on: Cast, show: Show, clan: Clan, deed: Deed, look: Look): void {
+  const person = on.people.find(p => p.id === (deed.agent === null ? clan.id : handsOf(clan.id, deed.agent)) && !p.isLeaving)
   if (person === undefined) return
   const isTaken = deed.isBeside && (person.deed !== null || person.next !== null)
   if (!isTaken) {
@@ -145,11 +154,11 @@ function handOut(on: Cast, show: Show, deed: Deed, look: Look): void {
     return
   }
   if (deed.agent !== null) return
-  const copies = on.people.filter(p => p.who === 'copy' && !p.isLeaving)
+  const copies = on.people.filter(p => p.who === 'copy' && p.clan === clan.id && !p.isLeaving)
   const idle = copies.find(p => isFree(p, on.step))
   if (idle === undefined && copies.length >= MOST_COPIES) return
-  const copy = idle ?? born(`copy ${deed.serial}`, 'copy', { ...look, isShadow: true }, '', on.step)
-  if (idle === undefined) { copy.x = person.x; copy.y = person.y; on.people.push(copy) }
+  const copy = idle ?? born(handsOf(clan.id, `copy ${deed.serial}`), 'copy', clan, { ...look, isShadow: true }, '', on.step)
+  if (idle === undefined) { copy.x = person.x; copy.y = person.y; copy.area = areaFor(on.people, show.plans); on.people.push(copy) }
   take(on, show, copy, deed)
 }
 
@@ -157,43 +166,67 @@ function handOut(on: Cast, show: Show, deed: Deed, look: Look): void {
 export function resettle(on: Cast, show: Show): void {
   on.smoke = []
   for (const p of on.people) { p.at = null; p.way = null; p.hiddenTo = 0 }
+  // the windows' own ninjas stay indoors, and the others fill up what room is left, in the order they came
+  const placed: Person[] = on.people.filter(p => p.who === 'master')
+  for (const p of placed) p.area = 0
+  for (const p of on.people) if (p.who !== 'master') { p.area = areaFor(placed, show.plans); placed.push(p) }
   for (const p of on.people) { p.at = placeFor(on, show, p, p.act); const [dx, dy] = FEET[p.act] ?? [0, 0]; p.x = p.at.x + dx; p.y = p.at.y + dy }
   on.pets = []
-  on.weather = show.plan.view ? falling(show.plan.view.width, show.plan.view.height, show.season) : []
 }
 
-/** One step for everybody. */
-export function advance(on: Cast, show: Show, news: News, outfit: OutfitName, pets: readonly PetName[], guests: readonly Guest[]): void {
+/** One step for everybody. `picked` is what the person chose to wear. */
+export function advance(on: Cast, show: Show, clans: readonly Clan[], picked: OutfitName, pets: readonly PetName[]): void {
   on.step += 1
-  const { step, people } = on
-  const look: Look = { outfit, isShadow: false }
-  let master = people.find(p => p.who === 'master')
-  if (master === undefined) { master = born('master', 'master', look, 'Claude', step); people.unshift(master); on.claude = news.claude; go(on, show, master, 'think'); master.until = step + 64 }
-  for (const p of people) if (p.who !== 'guest' && p.look.outfit !== outfit) p.look = { ...p.look, outfit }
+  const { step } = on
+  const isMany = clans.length > 1
+  for (const id of on.of.keys()) if (!clans.some(c => c.id === id)) on.of.delete(id)
+  for (const p of on.people) if (!clans.some(c => c.id === p.clan)) leave(on, p) // its window was closed
 
-  // who comes, and who goes
-  for (const [id, name] of news.helpers) if (!people.some(p => p.id === id)) { const p = born(id, 'helper', { ...look, isShadow: true }, name, step); p.x = master.x; p.y = master.y; people.push(p); go(on, show, p, 'ponder') }
-  for (const p of people) if (p.who === 'helper' && !news.helpers.has(p.id) && !p.isLeaving && p.once === null) { if (p.act === 'cheer') { if (step - p.since >= DWELL) leave(on, p) } else { p.deed = p.next = null; begin(on, p, 'cheer') } }
-  for (const guest of guests) {
-    let p = people.find(q => q.id === guest.id)
-    if (p === undefined) { p = born(guest.id, 'guest', { outfit: clothesOf(guest.folder, outfit), isShadow: false }, guest.folder, step); people.push(p); p.x = show.plan.width; p.y = show.plan.mats.y }
-    p.guest = guest
-  }
-  for (const p of people) if (p.who === 'guest' && !p.isLeaving && !guests.some(g => g.id === p.id)) leave(on, p)
-  if (people.some(p => p.isLeaving && step >= p.until)) on.people = people.filter(p => !(p.isLeaving && step >= p.until))
+  for (const clan of clans) {
+    const { news } = clan
+    const look: Look = { outfit: outfitOf(clan.number, picked), isShadow: false, ...(isMany ? { isKin: true } : {}) }
+    let master = on.people.find(p => p.id === clan.id && !p.isLeaving)
+    let known = on.of.get(clan.id)
+    const isFresh = on.isFresh || known === undefined
+    if (known === undefined) on.of.set(clan.id, (known = { heard: 0, claude: news.claude }))
+    if (master === undefined) {
+      master = born(clan.id, 'master', clan, look, clan.name, step)
+      on.people.push(master)
+      go(on, show, master, 'think')
+      master.until = step + 64
+    }
+    for (const p of on.people) if (p.clan === clan.id) {
+      p.number = clan.number
+      if (p.who === 'master') p.name = clan.name
+      if (p.look.outfit !== look.outfit || p.look.isKin !== look.isKin) p.look = { ...look, isShadow: p.look.isShadow }
+    }
 
-  // what is new; whoever has just looked in sees all that is going on, and nothing that is over
-  for (const deed of news.deeds) {
-    if (on.isFresh ? deed.state !== 'on' || people.some(p => p.deed === deed || p.next === deed) : deed.serial <= on.heard) continue
-    handOut(on, show, deed, look)
+    // who comes, and who goes
+    for (const [agent, name] of [...news.helpers].slice(0, MOST_HELPERS)) {
+      const id = handsOf(clan.id, agent)
+      if (on.people.some(p => p.id === id)) continue
+      const helper = born(id, 'helper', clan, { ...look, isShadow: true }, name, step)
+      helper.x = master.x; helper.y = master.y
+      helper.area = areaFor(on.people, show.plans)
+      on.people.push(helper)
+      go(on, show, helper, 'ponder')
+    }
+    for (const p of on.people) if (p.who === 'helper' && p.clan === clan.id && !news.helpers.has(p.id.slice(clan.id.length + 1)) && !p.isLeaving && p.once === null) { if (p.act === 'cheer') { if (step - p.since >= DWELL) leave(on, p) } else { p.deed = p.next = null; begin(on, p, 'cheer') } }
+
+    // what is new; whoever has just looked in sees all that is going on, and nothing that is over
+    for (const deed of news.deeds) {
+      if (isFresh ? deed.state !== 'on' || on.people.some(p => p.deed === deed || p.next === deed) : deed.serial <= known.heard) continue
+      handOut(on, show, clan, deed, look)
+    }
+    known.heard = news.deeds.at(-1)?.serial ?? known.heard
+    if (known.claude !== news.claude) {
+      if (news.claude !== 'working') { master.deed = master.next = null; master.once = news.claude === 'done' && news.used > 0 ? 'cheer' : null; if (master.once) begin(on, master, 'cheer') }
+      known.claude = news.claude
+      master.until = step + PONDER
+    }
   }
-  on.heard = news.deeds.at(-1)?.serial ?? on.heard
   on.isFresh = false
-  if (on.claude !== news.claude) {
-    if (news.claude !== 'working') { master.deed = master.next = null; master.once = news.claude === 'done' && news.used > 0 ? 'cheer' : null; if (master.once) begin(on, master, 'cheer') }
-    on.claude = news.claude
-    master.until = step + PONDER
-  }
+  if (on.people.some(p => p.isLeaving && step >= p.until)) on.people = on.people.filter(p => !(p.isLeaving && step >= p.until))
 
   for (const p of on.people) {
     if (p.isLeaving || step < p.hiddenTo) continue
@@ -205,9 +238,11 @@ export function advance(on: Cast, show: Show, news: News, outfit: OutfitName, pe
     }
     if (p.next && step - p.since >= LEAST) { take(on, show, p, p.next); continue }
     if (p.once) { if (step - p.since >= lengthOf(p.act)) { p.once = null; p.until = step + PONDER; if (p.deed?.state !== 'on') p.deed = null; begin(on, p, 'ponder') } continue }
-    if (p.who === 'guest') { visit(on, show, p); continue }
-    if (p === master && news.needs !== null) { if (p.act !== 'wait') begin(on, p, 'wait'); continue }
-    if (p === master && news.isRolling) { if (p.act !== 'roll') go(on, show, p, 'roll'); continue }
+    const news = clans.find(c => c.id === p.clan)?.news
+    if (news === undefined) continue
+    const isMaster = p.who === 'master'
+    if (isMaster && news.needs !== null) { if (p.act !== 'wait') begin(on, p, 'wait'); continue }
+    if (isMaster && news.isRolling) { if (p.act !== 'roll') go(on, show, p, 'roll'); continue }
     const { deed } = p
     if (deed) {
       if (deed.state === 'on') { if (p.act === 'wait') go(on, show, p, deed.busy); continue }
@@ -229,29 +264,11 @@ export function advance(on: Cast, show: Show, news: News, outfit: OutfitName, pe
     }
   }
   on.smoke = on.smoke.filter(s => step - s.since < PUFFS)
-  walk(on, show, pets)
-}
-
-const CLOTHES: readonly OutfitName[] = ['snow', 'bamboo', 'wave', 'gold', 'sakura', 'festive', 'shadow']
-/** Guests from the same folder wear the same, and never what the master wears. */
-function clothesOf(folder: string, taken: OutfitName): OutfitName {
-  const left = CLOTHES.filter(name => name !== taken)
-  let n = 0
-  for (const ch of folder) n = (n * 31 + ch.charCodeAt(0)) >>> 0
-  return left[n % left.length] as OutfitName
-}
-const TRAINING: readonly ActName[] = ['cut', 'seal', 'read', 'dummy', 'kata']
-function visit(on: Cast, show: Show, p: Person): void {
-  const { status, busy } = p.guest as Guest, { step } = on
-  if (status === 'waiting') { if (p.act !== 'wait') { if (p.at === null) go(on, show, p, 'wait'); else begin(on, p, 'wait') } return }
-  if (p.act !== 'wait' && step - p.since < DWELL && p.at !== null) return
-  if (status === 'idle') { if (p.act !== 'sleep' && p.act !== 'tea') go(on, show, p, on.people.some(q => q.act === 'tea') ? 'sleep' : 'tea') ; return }
-  if (busy !== null && busy !== 'think') { if (p.act !== busy && !(busy === 'search' && p.act === 'scout')) go(on, show, p, busy); return }
-  if (step >= p.until || !TRAINING.includes(p.act)) { p.until = step + 80; go(on, show, p, busy === 'think' ? 'ponder' : TRAINING[Math.floor(on.random() * TRAINING.length)] as ActName) }
+  walk(on, show.plans[0], pets)
 }
 
 /** The companions stroll along the front of the hall, sit down, and sleep by the fire. */
-function walk(on: Cast, { plan: { width, height, stations } }: Show, names: readonly PetName[]): void {
+function walk(on: Cast, { width, height, stations }: Show['plan'], names: readonly PetName[]): void {
   const { step, random } = on
   if (on.pets.length !== names.length || on.pets.some((pet, i) => pet.name !== names[i])) on.pets = names.map((name, i) => on.pets.find(p => p.name === name) ?? { name, x: Math.round((width * (i + 1.5)) / 4 / 4) * 4, y: height - 2 - i * 2, mood: 'sit', until: step + 40 + i * 30, to: 0, isLeft: i % 2 === 0 })
   for (const pet of on.pets) {
@@ -271,19 +288,35 @@ function walk(on: Cast, { plan: { width, height, stations } }: Show, names: read
   }
 }
 
-/** Everything there is to see at this step, in no order. */
-export function scene(on: Cast, { plan }: Show): Item[] {
-  const { step, isCalm } = on, items: Item[] = []
-  const inUse = new Set(on.people.filter(p => !p.isLeaving && !p.way && step >= p.hiddenTo && USES.has(p.act)).map(p => p.at))
+/** What lies or flies near the ground of a yard: a few specks, each on a loop of its own. */
+function drifting(step: number, { plan: { width, height, wall }, season }: Show): Item[] {
+  const color = season === 'snow' ? 0xffffff : season === 'fireflies' ? 0xf4ff9a : LAND[season].leaves[1] as number
+  const down = Math.max(8, height - wall - 8), beat = step >> 2
+  return Array.from({ length: 7 }, (_, i) => {
+    const x = Math.round(((i + 0.5) * width) / 7)
+    // fireflies hover where they are and go dark now and then; all else comes down, swaying
+    if (season === 'fireflies') return { sprite: mote((beat + i * 3) % 8 < 5 ? color : 0x6f8f34, 0), x: x + ((beat + i) % 4) * 2, y: wall + 8 + ((i * 53) % down) + ((beat + i) % 2), z: 9000 }
+    return { sprite: mote(color, ((beat + i) % 2) as 0 | 1), x: x + [0, 3, 5, 3][(beat + i) % 4]!, y: wall + 6 + ((i * 41 + (beat % 16) * Math.ceil(down / 16)) % down), z: 9000 }
+  })
+}
+
+/** Everything there is to see at this step in the place the picture is of, in no order. */
+export function scene(on: Cast, show: Show): Item[] {
+  const { step, isCalm } = on, { plan, area } = show, items: Item[] = []
+  const inUse = new Set(on.people.filter(p => p.area === area && !p.isLeaving && !p.way && step >= p.hiddenTo && USES.has(p.act)).map(p => p.at))
   for (const station of plan.stations) if (!inUse.has(station)) items.push(...atRest(station, isCalm ? 0 : step >> 1))
-  if (plan.view && on.weather.length > 0 && !isCalm) items.push({ sprite: on.weather[(step >> 1) % on.weather.length] as Sprite, x: plan.view.x, y: plan.view.y, z: -5 })
+  if (plan.view && show.weather.length > 0 && !isCalm) items.push({ sprite: show.weather[(step >> (area === 0 ? 1 : 2)) % show.weather.length] as Sprite, x: plan.view.x, y: plan.view.y, z: -5 })
+  if (area > 0 && !isCalm) items.push(...drifting(step, show))
+  const door = doorOf(on, show)
+  items.push({ sprite: sign(door.width, door.height), x: door.x, y: door.y, z: -4 })
   for (const p of on.people) {
-    if (step < p.hiddenTo) continue
+    if (p.area !== area || step < p.hiddenTo) continue
     if (p.way) items.push(...running(step, p.look, p.x, p.y, p.way.x < p.x))
     else { const [dx, dy] = FEET[p.act] ?? [0, 0]; items.push(...act(p.act, isCalm ? 9 : step - p.since, p.look, { kind: p.at?.kind ?? 'floor', x: p.x - dx, y: p.y - dy })) }
   }
-  for (const s of on.smoke) if (step >= s.since) items.push(floating(puff(step - s.since, s.isBlue), s.x, s.y - 11, s.y + 6))
-  for (const pet of on.pets) {
+  for (const s of on.smoke) if (s.area === area && step >= s.since) items.push(floating(puff(step - s.since, s.isBlue), s.x, s.y - 11, s.y + 6))
+  // the companions stay indoors
+  for (const pet of area === 0 ? on.pets : []) {
     const isJoy = pet.mood === 'joy', beat = (step >> 1) % 2 as 0 | 1
     const wag = pet.mood === 'sit' ? ((step >> 2) % 12 > 9 ? 1 : 0) : pet.mood === 'sleep' ? 0 : beat
     items.push(standing(friend(pet.name, pet.mood, isCalm ? 0 : wag, pet.isLeft), pet.x, pet.y - (isJoy && beat ? 3 : 0), pet.y))
@@ -293,10 +326,10 @@ export function scene(on: Cast, { plan }: Show): Item[] {
 }
 const USES = new Set<ActName>(['think', 'fan', 'read', 'stamp', 'cut', 'seal', 'target', 'dummy', 'tea'])
 
-/** Whoever is at this spot. */
-export function touched(on: Cast, x: number, y: number): Person | Pet | null {
+/** Whoever is at this spot of this place. */
+export function touched(on: Cast, x: number, y: number, area = 0): Person | Pet | null {
   const isAt = (p: { x: number; y: number }, wide: number, high: number) => Math.abs(p.x - x) <= wide && y <= p.y + 3 && y >= p.y - high
-  return on.pets.find(p => isAt(p, 11, 17)) ?? on.people.filter(p => !p.isLeaving && on.step >= p.hiddenTo && isAt(p, 13, 26)).sort((a, b) => b.y - a.y)[0] ?? null
+  return (area === 0 ? on.pets.find(p => isAt(p, 11, 17)) : undefined) ?? on.people.filter(p => p.area === area && !p.isLeaving && on.step >= p.hiddenTo && isAt(p, 13, 26)).sort((a, b) => b.y - a.y)[0] ?? null
 }
 /** Whoever asked for less motion sees them change places, and nothing else move. */
 export function calm(on: Cast, is: boolean): void {

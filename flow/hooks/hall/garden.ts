@@ -14,7 +14,7 @@ const SKY: Record<Hour, readonly number[]> = {
 }
 /** How the light of the hour falls on what is outside: the share of a color laid over everything. */
 const VEIL: Record<Hour, readonly [number, number]> = { dawn: [0xf0b8a8, 0.18], day: [0xffffff, 0], dusk: [0x6a3a6e, 0.35], night: [0x101a48, 0.62] }
-const LAND: Record<SeasonName, { ground: number; far: number; hill: number; leaves: readonly number[] }> = {
+export const LAND: Record<SeasonName, { ground: number; far: number; hill: number; leaves: readonly number[] }> = {
   sakura: { ground: 0x7fae5c, far: 0x8aa3c4, hill: 0x6d9a72, leaves: [0xf48fb8, 0xffb3d1, 0xffd9e8] },
   fireflies: { ground: 0x4f8f4a, far: 0x6f93b8, hill: 0x3f7d55, leaves: [0x2f7a3f, 0x4c9d4c, 0x7cc25e] },
   maple: { ground: 0xb58a4a, far: 0x93a0bd, hill: 0xa8703f, leaves: [0xc33a2c, 0xe8613a, 0xffa24f] },
@@ -84,9 +84,9 @@ const MOTES: Record<SeasonName, { inks: readonly number[]; speed: readonly numbe
   maple: { inks: [0xff8a4c, 0xe8504f, 0xffc05c], speed: [1, 1, 2], sway: 4, every: 170 },
   snow: { inks: [0xffffff, 0xdfe9ff, 0xb9c6e6], speed: [1, 2, 1], sway: 2, every: 70 },
 }
-/** What falls outside, as a loop of pictures that ends where it began. */
-export function falling(width: number, height: number, season: SeasonName): Sprite[] {
-  const { inks, speed, sway, every } = MOTES[season], count = Math.max(4, Math.round((width * height) / every))
+/** What falls outside, as a loop of pictures that ends where it began; `thin` times as sparse under a wide sky. */
+export function falling(width: number, height: number, season: SeasonName, thin = 1): Sprite[] {
+  const { inks, speed, sway, every } = MOTES[season], count = Math.max(4, Math.round((width * height) / (every * thin)))
   return Array.from({ length: FALLS }, (_, f) => {
     const on = picture(width, height), turn = (f / FALLS) * Math.PI * 2
     for (let i = 0; i < count; i++) {

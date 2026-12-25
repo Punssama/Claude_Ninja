@@ -1,12 +1,17 @@
-// The words in the hall: a small plate at the feet of whoever is busy, and the board with the last deeds.
-// Plates are characters over the picture, so they stand on whole columns and rows.
+// The words in the hall: a name at the feet of whoever is busy, and the board with the last deeds. The names
+// are drawn into the picture; the board's words are characters on its dark wood.
 import type { Hall, Tone } from '../../types'
+import { TONES } from '../dojo/hall'
 import { widthOf } from '../dojo/page'
+import { OUTFITS } from '../mascot/outfits'
+import { doorOf, outside } from './areas'
 import type { Cast, Person } from './cast'
+import type { Clan } from './clans'
 import type { Deed, News } from './deeds'
-import type { Show } from './show'
+import { fitted, MIDDLE, sizeFor, written } from './font'
+import type { Show, Tag } from './show'
 
-const WIDEST = 26 // columns of a plate
+const WIDEST = 26 // columns of a name
 function cut(text: string, most: number): string {
   if (widthOf(text) <= most) return text
   let kept = '', wide = 1
@@ -15,46 +20,137 @@ function cut(text: string, most: number): string {
 }
 const said = ({ tool, what }: Deed) => (tool === 'Bash' && what !== '' ? `$ ${what}` : `${tool} ${what}`.trim())
 const timed = (ms: number) => { const m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `for ${m}m` : `for ${Math.floor(m / 60)}h ${m % 60}m` }
+const SHORT = 12 // columns of a window's name on its plate, where what it does stands beside it
 
-/** What stands at somebody's feet: in short, in full, and in which color. */
-function about(p: Person, news: News, now: number): { text: string; more: string; tone: Tone } | null {
-  if (p.guest) {
-    const { folder, title, status, since, what } = p.guest
-    const more = [folder, title, status === 'busy' ? what || 'at work' : status === 'waiting' ? 'needs you' : 'resting', since > 0 ? timed(now - since) : ''].filter(Boolean).join(' · ')
-    return { text: status === 'waiting' ? `${folder} needs you` : status === 'busy' && what !== '' ? `${folder} · ${what}` : folder, more, tone: status === 'waiting' ? 'amber' : status === 'busy' ? 'green' : 'faint' }
-  }
+/** What stands at somebody's feet: in short, in full, and in which color. `many` where windows are to be told apart. */
+function about(p: Person, news: News, now: number, many: boolean): { text: string; more: string; tone: Tone } | null {
+  const n = many ? `${p.number} ` : ''
   if (p.who === 'master') {
-    if (news.needs !== null) return { text: 'Claude needs you', more: `Claude waits for you: ${news.needs}`, tone: 'amber' }
-    if (news.isRolling) return { text: 'Compacting', more: 'The conversation is made shorter', tone: 'gold' }
-    return p.deed ? { text: said(p.deed), more: said(p.deed), tone: p.deed.state === 'bad' ? 'red' : 'gold' } : null
+    const who = many ? `${p.number} ${p.name}` : 'Claude'
+    if (news.needs !== null) return { text: `${who} needs you`, more: `${who} waits for you: ${news.needs}`, tone: 'amber' }
+    if (news.isRolling) return { text: many ? `${n}Compacting` : 'Compacting', more: 'The conversation is made shorter', tone: 'gold' }
+    const { deed } = p
+    if (deed) {
+      const tone = deed.state === 'bad' ? 'red' : 'gold'
+      return many ? { text: `${n}${cut(p.name, SHORT)} · ${said(deed)}`, more: `${who} · ${said(deed)}`, tone } : { text: said(deed), more: said(deed), tone }
+    }
+    if (!many) return null
+    const since = news.claude === 'working' ? news.startedAt : news.endedAt
+    return { text: who, more: [who, news.claude === 'working' ? 'at work' : 'resting', since > 0 ? timed(now - since) : ''].filter(Boolean).join(' · '), tone: news.claude === 'working' ? 'green' : 'faint' }
   }
-  if (p.who === 'copy') return p.deed ? { text: said(p.deed), more: `Claude at the same time · ${said(p.deed)}`, tone: 'blue' } : null
-  return { text: p.deed ? said(p.deed) : p.name, more: `${p.name}${p.deed ? ` · ${said(p.deed)}` : ''}`, tone: 'violet' }
+  if (p.who === 'copy') return p.deed ? { text: `${many ? `${p.number}· ` : ''}${said(p.deed)}`, more: `${many ? `${p.number} ` : ''}Claude at the same time · ${said(p.deed)}`, tone: 'blue' } : null
+  const doing = p.deed ? said(p.deed) : p.name
+  return { text: many ? `${p.number}↳ ${doing}` : doing, more: `${many ? `${p.number}↳ ` : ''}${p.name}${p.deed ? ` · ${said(p.deed)}` : ''}`, tone: 'violet' }
 }
 
-export function words(on: Cast, { size: { columns, rows, cell }, scale, plan }: Show, news: News, now: number, pointed: string | null = null): Hall {
-  const wide = cell.width / scale, high = cell.height / scale
-  const labels: Hall['labels'] = []
-  const rank = { master: 0, helper: 1, copy: 2, guest: 3 }
-  for (const p of [...on.people].sort((a, b) => rank[a.who] - rank[b.who])) {
-    if (p.isLeaving || p.way || on.step < p.hiddenTo) continue
-    const told = about(p, news, now)
-    if (told === null) continue
-    const text = ` ${cut(told.text, Math.min(WIDEST, columns - 2))} `, length = widthOf(text)
-    const feet = p.act === 'read' || p.act === 'stamp' ? p.y + 15 : p.y + 5
-    const x = Math.max(0, Math.min(columns - length, Math.round(p.x / wide - length / 2)))
-    // right under the feet, or a row off where another plate is in the way
-    const at = [0, 1, -1, 2].map(off => Math.min(rows - 1, Math.round(feet / high) + off)).find(y => !labels.some(l => l.y === y && x < l.x + l.columns + 1 && l.x < x + length + 1))
-    if (at === undefined) continue
-    const left = Math.max(0, Math.floor((p.x - 12) / wide)), top = Math.max(0, Math.floor((p.y - 24) / high))
-    labels.push({ id: p.id, x, y: at, columns: length, text, more: ` ${cut(told.more, columns - 4)} `, tone: told.tone, spot: { x: left, y: top, columns: Math.ceil(24 / wide), rows: Math.max(1, Math.round(p.y / high) - top) } })
+/** All windows' news as one: what the line under the hall and the board tell. */
+function all(clans: readonly Clan[]) {
+  const many = clans.length > 1
+  const working = clans.filter(c => c.news.claude === 'working')
+  const done = clans.filter(c => c.news.claude === 'done').sort((a, b) => b.news.endedAt - a.news.endedAt)[0]
+  const waits = clans.find(c => c.news.needs !== null)
+  const of = working.length > 0 ? working : done ? [done] : []
+  return {
+    claude: working.length > 0 ? 'working' as const : done ? 'done' as const : 'idle' as const,
+    needs: waits === undefined ? null : many ? `${waits.number} ${waits.name} needs you: ${waits.news.needs}` : waits.news.needs,
+    used: of.reduce((n, c) => n + c.news.used, 0),
+    startedAt: of.length === 0 ? 0 : Math.min(...of.map(c => c.news.startedAt)),
+    endedAt: done?.news.endedAt ?? 0,
+    helpers: clans.reduce((n, c) => n + c.news.helpers.size, 0),
+    working: working.length, windows: clans.length,
   }
+}
+
+const numbers = new WeakMap<object, number>() // a written picture's own number, for the tiles to tell it by
+let counted = 0
+function tag(text: string, color: number, size: number): Tag {
+  const picture = written(text, color)
+  let id = numbers.get(picture)
+  if (id === undefined) numbers.set(picture, (id = counted += 1))
+  return { ...picture, id, size, x: 0, y: 0 }
+}
+
+type Name = { id: string; text: string; more: string; tone: Tone; color?: string; tag: Tag; spot: Hall['labels'][number]['spot'] }
+/** Where each name stands, in the terminal's own pixels: under the feet, or a line off where a name or a ninja is in the way. */
+function names(on: Cast, show: Show, clans: readonly Clan[], now: number): Name[] {
+  const { size: { columns, rows, cell }, scale, area } = show
+  const wide = cell.width / scale.x, high = cell.height / scale.y
+  const size = sizeFor(cell.height), line = 11 * size, across = columns * cell.width, down = rows * cell.height
+  const room = Math.floor(across / size) // of the letters' own pixels, across the window
+  const many = clans.length > 1
+  const clanOf = new Map(clans.map(c => [c.id, c]))
+  const told = (p: Person) => { const clan = clanOf.get(p.clan); return clan === undefined ? null : about(p, clan.news, now, many) }
+  const door = doorOf(on, show)
+  const out: Name[] = [], taken: { from: number; to: number; middle: number }[] = []
+  // whoever stays where they are, from the head to just over the feet
+  // the signpost is gone round as a ninja is: where there is room to
+  const bodies = [
+    ...on.people.filter(p => p.area === area && !p.isLeaving && !p.way && on.step >= p.hiddenTo).map(p => ({ from: (p.x - 9) * scale.x, to: (p.x + 9) * scale.x, top: (p.y - 18) * scale.y, bottom: (p.y - 2) * scale.y })),
+    { from: door.x * scale.x, to: (door.x + door.width) * scale.x, top: door.y * scale.y, bottom: (door.y + door.height) * scale.y },
+  ]
+  const rank = { master: 0, helper: 1, copy: 2 }
+  for (const p of [...on.people].sort((a, b) => rank[a.who] - rank[b.who] || a.number - b.number)) {
+    if (p.area !== area || p.isLeaving || p.way || on.step < p.hiddenTo) continue
+    const what = told(p)
+    if (what === null) continue
+    // each window's names are written in the color it wears; what needs the person keeps its own
+    const color = many && what.tone !== 'amber' && what.tone !== 'red' ? OUTFITS[p.look.outfit].swatch : undefined
+    const text = fitted(cut(what.text, WIDEST), room)
+    const made = tag(text, parseInt((color ?? TONES[what.tone]).slice(1), 16), size)
+    const length = made.width * size
+    const feet = (p.act === 'read' || p.act === 'stamp' ? p.y + 15 : p.y + 5) * scale.y
+    const x = Math.max(0, Math.min(across - length, Math.round(p.x * scale.x - length / 2)))
+    const free = [0, 1, -1, 2].map(off => Math.min(down - line / 2, Math.round(feet + off * line)))
+      .filter(y => !taken.some(t => Math.abs(t.middle - y) < line && x < t.to + size * 3 && t.from < x + length + size * 3))
+    // better a line further down than over somebody's face; where there is no such line, over it all the same
+    const middle = free.find(y => !bodies.some(b => x < b.to && b.from < x + length && y - 4 * size < b.bottom && b.top < y + 4 * size)) ?? free[0]
+    if (middle === undefined) continue
+    taken.push({ from: x, to: x + length, middle })
+    made.x = x
+    made.y = Math.round(middle - MIDDLE * size)
+    const left = Math.max(0, Math.floor((p.x - 12) / wide)), top = Math.max(0, Math.floor((p.y - 24) / high))
+    out.push({ id: p.id, text, more: fitted(what.more, room), tone: what.tone, ...(color === undefined ? {} : { color }), tag: made, spot: { x: left, y: top, columns: Math.ceil(24 / wide), rows: Math.max(1, Math.round(p.y / high) - top) } })
+  }
+  return out
+}
+
+/** The names as they go into the picture; whoever the pointer rests on is told in full, over all the others. */
+export function tags(on: Cast, show: Show, clans: readonly Clan[], now: number, pointed: string | null = null): Tag[] {
+  const all = names(on, show, clans, now), one = all.find(n => n.id === pointed)
+  const out = all.filter(n => n !== one).map(n => n.tag)
+  if (one) {
+    const { size, id, x, y } = one.tag, color = parseInt((one.color ?? TONES[one.tone]).slice(1), 16)
+    const full = tag(one.more, color, size), across = show.size.columns * show.size.cell.width
+    full.x = Math.max(0, Math.min(across - full.width * size, Math.round(x + ((one.tag.width - full.width) * size) / 2)))
+    full.y = y
+    out.push(full)
+  }
+  // the words on the signpost
+  const door = doorOf(on, show), { scale, size: { cell } } = show
+  const post = tag(door.text, parseInt(TONES.gold.slice(1), 16), sizeFor(cell.height))
+  post.x = Math.round(door.x * scale.x + (door.width * scale.x - post.width * post.size) / 2)
+  post.y = Math.round((door.y + door.height / 2) * scale.y - MIDDLE * post.size)
+  return [post, ...out]
+}
+
+export function words(on: Cast, show: Show, clans: readonly Clan[], now: number, pointed: string | null = null): Hall {
+  const { size: { rows, cell }, plan } = show
+  const many = clans.length > 1
+  const clanOf = new Map(clans.map(c => [c.id, c]))
+  const told = (p: Person) => { const clan = clanOf.get(p.clan); return clan === undefined ? null : about(p, clan.news, now, many) }
+  // the same places once more in cells, for the pointer
+  const labels: Hall['labels'] = names(on, show, clans, now).map(({ tag, ...name }) => {
+    const x = Math.floor(tag.x / cell.width), y = Math.max(0, Math.min(rows - 1, Math.floor((tag.y + MIDDLE * tag.size) / cell.height)))
+    return { ...name, x, y, columns: Math.ceil((tag.x + tag.width * tag.size) / cell.width) - x }
+  })
   const board = plan.board && plan.board.width >= 12 && plan.board.height > 0 ? plan.board : null
-  const lines: Hall['lines'] = news.deeds.slice(-(board?.height ?? 4)).map(d => ({ text: `${d.state === 'on' ? '▸' : d.state === 'good' ? '✓' : '✗'} ${said(d)}`, tone: d.state === 'on' ? 'gold' : d.state === 'bad' ? 'red' : d.agent !== null ? 'violet' : 'faint' }))
+  const lines: Hall['lines'] = clans.flatMap(c => c.news.deeds.map(d => ({ d, n: many ? `${c.number} ` : '' })))
+    .sort((a, b) => a.d.serial - b.d.serial).slice(-(board?.height ?? 4))
+    .map(({ d, n }) => ({ text: `${n}${d.state === 'on' ? '▸' : d.state === 'good' ? '✓' : '✗'} ${said(d)}`, tone: d.state === 'on' ? 'gold' : d.state === 'bad' ? 'red' : d.agent !== null ? 'violet' : 'faint' }))
   return {
     labels, pointed: labels.some(l => l.id === pointed) ? pointed : null, board, lines: lines.map(line => ({ ...line, text: cut(line.text, board?.width ?? WIDEST) })),
-    crew: on.people.filter(p => !p.isLeaving).map(p => ({ id: p.id, act: p.act, ...(about(p, news, now) ?? { text: p.name, tone: 'faint' as const }) })).map(({ id, act, text, tone }) => ({ id, act, text, tone })),
-    claude: news.claude, needs: news.needs, used: news.used, startedAt: news.startedAt, endedAt: news.endedAt, helpers: news.helpers.size,
-    guests: on.people.filter(p => p.guest && !p.isLeaving).length,
+    crew: on.people.filter(p => !p.isLeaving).map(p => ({ id: p.id, act: p.act, text: told(p)?.text ?? p.name, tone: told(p)?.tone ?? ('faint' as const) })),
+    area: show.area, outside: outside(on.people),
+    ...all(clans),
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "flow",
-  "version": "0.6.0",
+  "version": "0.8.2",
   "description": "A samurai Claude Code: a ninja that acts out what Claude does, a dojo to watch it at work, companions that walk along, a shadow clone for every helper, outfits, seasons and scrolls to earn, and every part of it switchable",
   "types": "./types/index.d.ts",
   "author": {

@@ -80,7 +80,6 @@ function drawn(mind: Mind): Page {
   const { props, room, tick, focus, choices, motes, moment } = mind
   const on = page(props.columns, props.rows)
   const sight = { tick, down: props.down, focus, choices, now: props.now, tally: props.tally, hearts: props.hearts, motes, moment, ...(props.isThemed === undefined ? {} : { isThemed: props.isThemed }) }
-  if (room === 'prompt') { doors(on, room, focus); return on } // the window below is not drawn here
   if (room === 'hall') { if (props.hall) cards(on, props.hall, tick, props.down, props.outfit, TOP) }
   else if (room === 'companions') {
     const free = companions(on, sight, TOP + 1)
@@ -101,7 +100,7 @@ function drawn(mind: Mind): Page {
   return on
 }
 
-// The dojo: one full page with five rooms. All of it is drawn here, so everybody in it can move; but for
+// The dojo: one full page with its rooms. All of it is drawn here, so everybody in it can move; but for
 // the picture of the training hall, which lies behind.
 const Dojo: ClientModule<Props, number> = (props, surface) => {
   let mind = minds.get(surface)
@@ -137,7 +136,6 @@ const Dojo: ClientModule<Props, number> = (props, surface) => {
 
     const pass = () => {
       made.beats += 1
-      if (made.room === 'prompt') return
       if (made.room === 'hall') { // where there is a picture of it, only the doors are drawn here, and they stand still
         if (made.props.hall === null) return
         if (made.props.hall.claude === 'working' && made.beats % MINUTE === 0) surface.post({ kind: 'watched' })
@@ -160,10 +158,11 @@ const Dojo: ClientModule<Props, number> = (props, surface) => {
       const digit = ROOMS[Number(key) - 1]
       if (digit) { enter(digit.room); return }
       const isGo = key === 'return' || key === ' ' || key === 'space'
-      if (made.room === 'hall' || made.room === 'prompt') {
+      if (made.room === 'hall') {
         if (key === 't') surface.post({ kind: 'light' })
-        else if (key === 'left' || key === 'h') enter(made.room === 'hall' ? 'scrolls' : 'hall')
-        else if (key === 'right' || key === 'l') enter(made.room === 'hall' ? 'prompt' : 'settings')
+        else if (key === 'y') surface.post({ kind: 'yard' })
+        else if (key === 'left' || key === 'h') enter('scrolls')
+        else if (key === 'right' || key === 'l') enter('settings')
         return
       }
       if (isGo) { pick(made.focus); return }
@@ -194,10 +193,10 @@ const Dojo: ClientModule<Props, number> = (props, surface) => {
   mind.props = props
   mind.page = drawn(mind)
   // beside a picture of the hall there is nothing here that moves
-  mind.clock.pace(mind.room === 'prompt' || (mind.room === 'hall' && props.hasPicture) ? null : TICK_MS)
+  mind.clock.pace(mind.room === 'hall' && props.hasPicture ? null : TICK_MS)
 
   const { Box, Text } = surface.elements
-  const { sheet } = mind.page, rows = mind.room === 'prompt' || (mind.room === 'hall' && props.hasPicture) ? sheet.slice(0, TOP) : sheet
+  const { sheet } = mind.page, rows = mind.room === 'hall' && props.hasPicture ? sheet.slice(0, TOP) : sheet
   return (
     <Box flexDirection="column" width={props.columns} height={rows.length}>
       {rows.map(row => (row.every(cell => cell === null) ? <Text> </Text> : (

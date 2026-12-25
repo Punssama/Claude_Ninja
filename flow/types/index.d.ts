@@ -48,7 +48,7 @@ export type Tone = 'gold' | 'blue' | 'violet' | 'green' | 'amber' | 'red' | 'fai
 /** What the training hall says about who is in it. Places are in columns and rows of the hall. */
 export type Hall = {
   /** Plates at the feet of those who are busy, `columns` wide; `more` shows while the pointer is on `spot`. */
-  labels: { id: string; x: number; y: number; columns: number; text: string; more: string; tone: Tone; spot: { x: number; y: number; columns: number; rows: number } }[]
+  labels: { id: string; x: number; y: number; columns: number; text: string; more: string; tone: Tone; color?: string; spot: { x: number; y: number; columns: number; rows: number } }[]
   /** Whose plate the pointer asks for. */
   pointed: string | null
   /** Where the board on the wall takes words, and the last things that were done. */
@@ -64,15 +64,18 @@ export type Hall = {
   startedAt: number
   endedAt: number
   helpers: number
-  guests: number
+  /** Open windows of Claude Code, and how many of them are at work. */
+  windows: number
+  working: number
+  /** Which place the picture is of, 0 indoors, and how many train in a yard. */
+  area: number
+  outside: number
 }
 
 declare module 'claude-code' {
   interface PluginState {
     flow: {
       keys: KeyCount
-      /** Goes up when the talk in the prompt tab changes. */
-      chat: number
       /** Whether the session was started with `claude --dojo` and the dojo is still to open. */
       arrival: 'none' | 'waiting' | 'done'
       /** How many prompts were sent. */
