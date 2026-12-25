@@ -163,3 +163,7 @@ claude plugin test flow
 Ý tưởng ngồi xem agent làm việc trong một căn phòng pixel art đến từ [pixtuoid](https://github.com/pixtuoid/pixtuoid).
 
 Đây là dự án cá nhân, không liên kết với và không được Anthropic bảo trợ.
+
+## Giấy phép
+
+[MIT](LICENSE): bạn được dùng, sửa và chia sẻ lại miễn phí, chỉ cần giữ dòng bản quyền.
