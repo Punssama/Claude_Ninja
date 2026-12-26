@@ -27,7 +27,27 @@ export type Choices = {
 }
 
 /** A part this mod adds to Claude Code that can be switched off, leaving what Claude Code draws itself. */
-export type Feature = 'welcome' | 'ninja' | 'pets' | 'toasts' | 'weather' | 'dashboard' | 'words' | 'hints' | 'edge' | 'code'
+export type Feature = 'welcome' | 'ninja' | 'hide' | 'send' | 'pets' | 'toasts' | 'weather' | 'dashboard' | 'words' | 'hints' | 'edge' | 'code'
+
+/** One session on this machine, as `/plist` shows it. */
+export type Proc = {
+  id: string
+  number: number
+  name: string
+  /** The folder it is in, with `~` for home. */
+  place: string
+  isBackground: boolean
+  isOwn: boolean
+  isStopping: boolean
+  status: 'busy' | 'waiting' | 'idle'
+  since: number
+  needs: string
+  /** KB of memory its process holds, 0 where that is not known. */
+  memory: number
+  /** The last thing the person asked of it. */
+  asked: string
+}
+export type Listing = { procs: Proc[]; now: number; note: string }
 
 /** How many hearts each companion has for this person. */
 export type Hearts = Record<PetName, number>
@@ -105,6 +125,7 @@ declare module 'claude-code' {
       hall: Hall | null
       /** Whether the dojo covers the window, so that nothing behind it needs to move. */
       isCovered: boolean
+      listing: Listing
     }
   }
 }

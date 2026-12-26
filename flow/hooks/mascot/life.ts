@@ -83,19 +83,21 @@ function takeUp(ninja: Ninja): void {
 
 /**
  * Where it stands: the tallest free place, the lowest of equals. The last row is the prompt's border,
- * which is reported as drawn on but is its to sit on. New lines land in the chat without
+ * which is reported as drawn on but is its to sit on. With `lift`, a name on the border takes that place
+ * instead, below its last row, and every row it has is one where words are in the way. New lines land in the chat without
  * warning while Claude works, and never in the lowest rows, so then it uses only those: `most` of them.
  * A notice of the interface right over the border is no new line: the lowest rows then begin above it,
  * or it would be left with its head only.
  */
-export function footing(beneath: readonly Shape[], most: number = STAGE.rows): { floor: number; rows: number } {
-  let top = STAGE.rows - 1 // the border, or the highest row of the notices that stand on it
+export function footing(beneath: readonly Shape[], most: number = STAGE.rows, lift = 0): { floor: number; rows: number } {
+  const sill = STAGE.rows - 1 + lift // the border, or the name written on it
+  let top = sill // the sill, or the highest row of the notices that stand on it
   while (top > 0 && beneath.some(b => b.kind === 'interface' && b.y < top && b.y + b.rows > top - 1)) top -= 1
-  if (top < STAGE.rows - 1) most = Math.min(STAGE.rows, most + STAGE.rows - top)
+  if (top < sill) most = Math.min(STAGE.rows, most + STAGE.rows - top)
   let best: { floor: number; rows: number } = { floor: STAGE.rows, rows: 0 }
   let free = 0
   for (let row = STAGE.rows - most; row <= STAGE.rows; row++) {
-    const isBorder = row === STAGE.rows - 1
+    const isBorder = lift === 0 && row === sill
     if (isBorder || (row < STAGE.rows && !beneath.some(b => b.y <= row && b.y + b.rows > row))) { free += 1; continue }
     const rows = Math.min(free, SCRIBE.rows)
     if (rows >= best.rows) best = { floor: row, rows }
@@ -111,17 +113,17 @@ export function footing(beneath: readonly Shape[], most: number = STAGE.rows): {
 const reach = ({ told, tick, sentAt }: Ninja) => (!told.isWorking && tick - sentAt >= SENT ? STAGE.rows : told.isSeated ? SCRIBE.rows : 2)
 
 /** Where it stands now. It ducks at once, so it is asked again whenever the words under it change. */
-export function stand(ninja: Ninja, beneath: readonly Shape[]): { floor: number; rows: number } {
-  const { floor, rows } = footing(beneath, reach(ninja))
+export function stand(ninja: Ninja, beneath: readonly Shape[], lift = 0): { floor: number; rows: number } {
+  const { floor, rows } = footing(beneath, reach(ninja), lift)
   ninja.rows = Math.min(ninja.rows, rows)
   return { floor, rows: ninja.rows }
 }
 
 /** One tick: it comes back a row at a time when the space has stayed free. */
-export function live(ninja: Ninja, beneath: readonly Shape[]): void {
+export function live(ninja: Ninja, beneath: readonly Shape[], lift = 0): void {
   ninja.tick += 1
   takeUp(ninja)
-  if (ninja.rows >= footing(beneath, reach(ninja)).rows) ninja.roomSince = ninja.tick
+  if (ninja.rows >= footing(beneath, reach(ninja), lift).rows) ninja.roomSince = ninja.tick
   else if (ninja.tick - ninja.roomSince >= CALM && ninja.tick % 2 === 0) ninja.rows += 1
 }
 

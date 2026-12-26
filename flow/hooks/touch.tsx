@@ -4,7 +4,10 @@ import type { Hall } from '../types'
 
 /** Where somebody can be pointed at, and what for. */
 export type Props = { columns: number; rows: number; spots: Pick<Hall['labels'][number], 'id' | 'x' | 'y' | 'columns' | 'spot'>[] }
-const known = new WeakMap<object, { props: Props; on: string | null }>()
+type Cell = { x: number; y: number }
+/** One press of the pointer, from where it went down to where it is, and whether it has been let go. */
+export type Hand = { n: number; from: Cell; at: Cell; isMoved: boolean; isUp: boolean }
+const known = new WeakMap<object, { props: Props; on: string | null; hand: Hand | null }>()
 
 /** Whose plate, or whose place above it, this is. */
 export function under({ spots }: Props, x: number, y: number): string | null {
@@ -18,14 +21,30 @@ const Touch: ClientModule<Props> = (props, surface) => {
   const made = known.get(surface)
   if (made) made.props = props
   else {
-    const mind = { props, on: null as string | null }
+    const mind = { props, on: null as string | null, hand: null as Hand | null }
     known.set(surface, mind)
-    surface.onPointer(({ type, x, y }) => {
-      if (type === 'down') { surface.post({ kind: 'touch', x, y }); return }
+    // Only one message a frame arrives, a later one in place of an earlier: so each says all there is to know.
+    const tell = () => surface.post({ kind: 'hand', hand: mind.hand, on: mind.on })
+    surface.onPointer(({ type, x, y, button }) => {
+      const hand = mind.hand
+      if (type === 'down') {
+        if (button !== undefined && button !== 'left') return
+        mind.hand = { n: Date.now(), from: { x, y }, at: { x, y }, isMoved: false, isUp: false }
+        tell()
+        return
+      }
+      // while it is down the pointer is ours, past the edges too, and may be carrying somebody
+      if (hand !== null && !hand.isUp) {
+        if (type === 'enter' || type === 'leave') return
+        if (type === 'move' && x === hand.at.x && y === hand.at.y) return
+        mind.hand = { ...hand, at: { x, y }, isMoved: hand.isMoved || x !== hand.from.x || y !== hand.from.y, isUp: type === 'up' }
+        tell()
+        return
+      }
       const on = type === 'leave' ? null : under(mind.props, x, y)
       if (type === 'up' || on === mind.on) return
       mind.on = on
-      surface.post({ kind: 'point', id: on })
+      tell()
     })
   }
   const { Box } = surface.elements

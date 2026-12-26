@@ -24,7 +24,9 @@ export function standing({ claude, needs, used, startedAt, endedAt, helpers, win
   if (claude === 'done' && startedAt > 0) return { text: [`✓ Claude is done`, span(endedAt - startedAt), count(used, 'tool'), ...around].join(' · '), color: TONES.green }
   return { text: (many ? [`${count(windows, 'window')} at rest, their ninjas train by themselves`, ...where] : ['Claude rests, and its ninja trains by itself', ...around]).join(' · '), color: C.faint }
 }
-export const HINT = 'Point to read more · y dojo/yard · t light'
+export const HINT = 'Drag a ninja out the door to stop it · y yard · t light'
+/** The same, where dragging is switched off. */
+export const PLAIN_HINT = 'Point to read more · y dojo/yard · t light'
 export const ASIDE = 'ctrl+x tab: full page' // where the hall stands beside the chat
 
 export type Plate = { x: number; y: number; columns: number; text: string; color: string; backgroundColor: string; isBold: boolean }

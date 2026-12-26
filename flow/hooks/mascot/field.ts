@@ -48,11 +48,11 @@ export const arrival = (name: PetName, tick: number): Walker => ({
   name, x: 0, goal: 0, up: 0, perchedAt: null, isLeft: false, mood: 'sit', since: tick, until: tick, isHidden: true, hiddenAt: tick - 99, cameAt: -99, lovedAt: -999, loves: 0,
 })
 
-/** Columns with words in the rows a companion stands in. The border itself is theirs to stand on. */
-export function taken(beneath: readonly Shape[], columns: number): boolean[] {
+/** Columns with words in the rows a companion stands in. The border itself is theirs to stand on (with `lift`, it is below their last row). */
+export function taken(beneath: readonly Shape[], columns: number, lift = 0): boolean[] {
   const out = Array<boolean>(columns).fill(false)
   for (const b of beneath) {
-    if (b.y + b.rows <= FLOOR || b.y >= FIELD.rows - 1) continue
+    if (b.y + b.rows <= FLOOR || b.y >= FIELD.rows - 1 + lift) continue
     for (let x = Math.max(0, Math.floor(b.x)); x < Math.min(columns, Math.ceil(b.x + b.columns)); x++) out[x] = true
   }
   return out

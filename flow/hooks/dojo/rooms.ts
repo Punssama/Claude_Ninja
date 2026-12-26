@@ -238,6 +238,8 @@ const SWITCHES: readonly { id: Feature | 'talk' | 'motion' | 'theme'; name: stri
   { id: 'welcome', name: 'Welcome ninja', note: 'or Claude\'s own' },
   { id: 'ninja', name: 'Small ninja', note: 'by the prompt' },
   { id: 'pets', name: 'Companions', note: 'beside it' },
+  { id: 'hide', name: 'Hide to read', note: 'on scroll up' },
+  { id: 'send', name: 'Drag to stop', note: 'in the dojo' },
   { id: 'talk', name: 'Talk', note: 'speech bubbles' },
   { id: 'toasts', name: 'Toasts', note: 'ranks, scrolls' },
   { id: 'weather', name: 'Weather', note: 'petals, snow…' },

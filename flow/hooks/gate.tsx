@@ -5,15 +5,23 @@ import type { EngineInterface, On } from 'claude-code'
 import type { Hall, Room } from '../types'
 import { arrived, DOCK, PAGE } from './arrive'
 import { choose, picks, recall } from './choices'
-import { ASIDE, HINT, plates } from './dojo/hall'
+import { ASIDE, HINT, PLAIN_HINT, plates } from './dojo/hall'
 import { ROOMS } from './dojo/rooms'
-import { calmHall, enterHall, hallNow, leaveHall, PANE as DOJO, pointHall, showArea, touchHall, turnLight } from './hall'
+import {
+  calmHall, cancelHall, dragHall, dropHall, enterHall, hallNow, holdHall, keepHall, leaveHall, noteHall,
+  PANE as DOJO, pointHall, showArea, touchHall, turnLight,
+} from './hall'
+import { nameOf } from './hall/clans'
+import { openNow } from './hall/guests'
+import { stopping } from './hall/stop'
+import type { Hand } from './touch'
 import { news } from './hall/deeds'
 import type { Show } from './hall/show'
 import { claudeNow, heartsNow, note, pet, tallied } from './mascots'
 import { C } from './paint'
 import { stir } from './pulse'
 import { roomNow, seated, seatOf, STRIP } from './seat'
+import { has } from './taste'
 import type { Change } from './taste'
 import { dotsDown } from './terminal'
 import { outfitNow, seasonNow } from './today'
@@ -59,6 +67,66 @@ let drawings = 0
 
 /** What the line under the hall is made of. */
 const stateOf = ({ claude, needs, used, startedAt, endedAt, helpers, windows, working, area, outside }: Hall) => ({ claude, needs, used, startedAt, endedAt, helpers, windows, working, area, outside })
+
+/** A click on somebody or something in the hall. */
+async function clicked($: EngineInterface, column: number, row: number): Promise<void> {
+  const hit = touchHall(column, row)
+  if (hit === null) return
+  if ('door' in hit) showArea($)
+  else if ('pet' in hit) await pet($, hit.pet)
+  // another window's ninja was clicked: the words for it are begun in the prompt box, where nothing stands yet
+  else if ((await $.prompt.read()).text === '') {
+    await $.prompt.fill({ text: `/tell ${hit.window} `, mode: 'replace' })
+    if ((await roomNow($)) !== 'prompt') $.ui.toast(`/tell ${hit.window} stands in your prompt: press Esc to write it.`)
+  }
+}
+
+/** Ends the session whose ninja was put out of the door. */
+async function sendOut($: EngineInterface, id: string): Promise<void> {
+  const { own, sessions, numbers } = await openNow($)
+  const session = sessions.find(s => s.id === id && s.id !== own)
+  if (session === undefined) return
+  const argv = stopping(session), name = `${numbers.get(id) ?? ''} ${nameOf(session)}`.trim()
+  const isDone = argv !== null && await $.process.run(argv).then(done => done.exitCode === 0, () => false)
+  if (!isDone) keepHall(id)
+  // the toast is for the dock; on a full page it is the line in the hall that is seen
+  noteHall(isDone ? `Stopped ${name} · claude --resume keeps its talk` : `Could not stop ${name}`, !isDone)
+  $.ui.toast(isDone ? `Stopped ${name}. Its talk is kept: claude --resume` : `Could not stop ${name}.`)
+}
+
+// the pointer's messages are worked through one after another, each against what the last one left
+let pointing: Promise<unknown> = Promise.resolve()
+let pressed = { n: 0, isDone: true }
+let pointedAt: string | null = null
+
+/** What the pointer has done since the last message, however many were lost between. */
+async function handled($: EngineInterface, hand: Hand | null, over: string | null): Promise<void> {
+  if (hand !== null && hand.n !== pressed.n) {
+    if (!pressed.isDone) await cancelHall($)
+    pressed = { n: hand.n, isDone: false }
+    // on a window's ninja it may yet become a carrying; anything else answers at once
+    if (!(await holdHall($, hand.from.x, hand.from.y))) {
+      pressed.isDone = true
+      await clicked($, hand.from.x, hand.from.y)
+    }
+  }
+  if (hand !== null && !pressed.isDone) {
+    if (hand.isMoved && (await dragHall($, hand.at.x, hand.at.y)) === 'own') {
+      noteHall('That is the window you are in: /exit closes it', true)
+      $.ui.toast('This is the window you are in: /exit closes it.')
+    }
+    if (hand.isUp) {
+      pressed.isDone = true
+      const dropped = await dropHall($)
+      if (dropped === 'click') await clicked($, hand.at.x, hand.at.y)
+      else if (dropped !== null) await sendOut($, dropped.stop)
+    }
+  }
+  if (over !== pointedAt) {
+    pointedAt = over
+    await pointHall($, over)
+  }
+}
 
 export function gate(on: On): void {
   on('command.run', { command: DOJO }, async ($, e) => {
@@ -147,7 +215,7 @@ export function gate(on: On): void {
           )}
           {foot(frame?.rows ?? area.rows, '')}
           <Box position="absolute" top={(frame?.rows ?? area.rows) + BELOW} left={1} width={columns - 1} height={1}>
-            <Text wrap="truncate" color={C.faint}>{(words?.windows ?? 1) > 1 ? '/tell <number> <message> asks another window · or click its ninja' : '/dojo: every room · /dojo close: put the hall away'}</Text>
+            <Text wrap="truncate" color={C.faint}>{(words?.windows ?? 1) <= 1 ? '/dojo: every room · /dojo close: put the hall away' : has(choices, 'send') ? 'drag a ninja out of the door to stop it · /tell <n> <message>' : '/tell <number> <message> asks another window · or click its ninja'}</Text>
           </Box>
         </Box>
       )
@@ -164,13 +232,14 @@ export function gate(on: On): void {
           <Client key="dojo" autoFocus module="./dojo.tsx" props={props} width={columns} height={picture === null ? rows : ABOVE} />
         </Box>
         {hall}
-        {picture === null ? null : foot(rows - BELOW, seat !== 'page' ? ASIDE : HINT)}
+        {picture === null ? null : foot(rows - BELOW, seat !== 'page' ? ASIDE : has(choices, 'send') ? HINT : PLAIN_HINT)}
       </Box>
     )
   })
 
   on('ui.message', { element: ['dojo', 'touch', 'foot'] }, async ($, e, next) => {
-    const data = e.data as { kind: 'room'; room: Room } | { kind: 'choose'; change: Change } | { kind: 'touch'; x: number; y: number } | { kind: 'point'; id: string | null } | { kind: 'light' } | { kind: 'yard' } | { kind: 'watched' } | { kind: 'calm'; is: boolean }
+    const data = e.data as { kind: 'room'; room: Room } | { kind: 'choose'; change: Change }
+      | { kind: 'hand'; hand: Hand | null; on: string | null } | { kind: 'light' } | { kind: 'yard' } | { kind: 'watched' } | { kind: 'calm'; is: boolean }
     if (data.kind === 'room') {
       if (isLive(data.room)) await enterHall($); else leaveHall()
       await update($, room, () => data.room)
@@ -186,17 +255,7 @@ export function gate(on: On): void {
       $.ui.invalidate('ui.render') // a switch changes what Claude Code draws, too
       await stir($, 3000)
     }
-    else if (data.kind === 'touch') {
-      const hit = touchHall(data.x, data.y)
-      if (hit !== null && 'door' in hit) showArea($)
-      else if (hit !== null && 'pet' in hit) await pet($, hit.pet)
-      // another window's ninja was clicked: the words for it are begun in the prompt box, where nothing stands yet
-      else if (hit !== null && (await $.prompt.read()).text === '') {
-        await $.prompt.fill({ text: `/tell ${hit.window} `, mode: 'replace' })
-        if ((await roomNow($)) !== 'prompt') $.ui.toast(`/tell ${hit.window} stands in your prompt: press Esc to write it.`)
-      }
-    }
-    else if (data.kind === 'point') await pointHall($, data.id)
+    else if (data.kind === 'hand') await (pointing = pointing.then(() => handled($, data.hand, data.on)).catch(() => {}))
     else if (data.kind === 'light') turnLight($)
     else if (data.kind === 'yard') showArea($)
     else if (data.kind === 'watched') note('watched')

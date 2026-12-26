@@ -4,7 +4,7 @@ import type { Hall, Tone } from '../../types'
 import { TONES } from '../dojo/hall'
 import { widthOf } from '../dojo/page'
 import { OUTFITS } from '../mascot/outfits'
-import { doorOf, outside } from './areas'
+import { doorOf, exitOf, outside } from './areas'
 import type { Cast, Person } from './cast'
 import type { Clan } from './clans'
 import type { Deed, News } from './deeds'
@@ -23,7 +23,7 @@ const timed = (ms: number) => { const m = Math.floor(ms / 60000); return m < 1 ?
 const SHORT = 12 // columns of a window's name on its plate, where what it does stands beside it
 
 /** What stands at somebody's feet: in short, in full, and in which color. `many` where windows are to be told apart. */
-function about(p: Person, news: News, now: number, many: boolean): { text: string; more: string; tone: Tone } | null {
+function about(p: Person, news: News, now: number, many: boolean, isBackground = false): { text: string; more: string; tone: Tone } | null {
   const n = many ? `${p.number} ` : ''
   if (p.who === 'master') {
     const who = many ? `${p.number} ${p.name}` : 'Claude'
@@ -36,7 +36,7 @@ function about(p: Person, news: News, now: number, many: boolean): { text: strin
     }
     if (!many) return null
     const since = news.claude === 'working' ? news.startedAt : news.endedAt
-    return { text: who, more: [who, news.claude === 'working' ? 'at work' : 'resting', since > 0 ? timed(now - since) : ''].filter(Boolean).join(' · '), tone: news.claude === 'working' ? 'green' : 'faint' }
+    return { text: who, more: [who, news.claude === 'working' ? 'at work' : 'resting', since > 0 ? timed(now - since) : '', isBackground ? 'in the background' : ''].filter(Boolean).join(' · '), tone: news.claude === 'working' ? 'green' : 'faint' }
   }
   if (p.who === 'copy') return p.deed ? { text: `${many ? `${p.number}· ` : ''}${said(p.deed)}`, more: `${many ? `${p.number} ` : ''}Claude at the same time · ${said(p.deed)}`, tone: 'blue' } : null
   const doing = p.deed ? said(p.deed) : p.name
@@ -79,7 +79,10 @@ function names(on: Cast, show: Show, clans: readonly Clan[], now: number): Name[
   const room = Math.floor(across / size) // of the letters' own pixels, across the window
   const many = clans.length > 1
   const clanOf = new Map(clans.map(c => [c.id, c]))
-  const told = (p: Person) => { const clan = clanOf.get(p.clan); return clan === undefined ? null : about(p, clan.news, now, many) }
+  const told = (p: Person) => {
+    const clan = clanOf.get(p.clan)
+    return clan === undefined ? null : about(p, clan.news, now, many, clan.isBackground)
+  }
   const door = doorOf(on, show)
   const out: Name[] = [], taken: { from: number; to: number; middle: number }[] = []
   // whoever stays where they are, from the head to just over the feet
@@ -130,14 +133,39 @@ export function tags(on: Cast, show: Show, clans: readonly Clan[], now: number, 
   const post = tag(door.text, parseInt(TONES.gold.slice(1), 16), sizeFor(cell.height))
   post.x = Math.round(door.x * scale.x + (door.width * scale.x - post.width * post.size) / 2)
   post.y = Math.round((door.y + door.height / 2) * scale.y - MIDDLE * post.size)
-  return [post, ...out]
+  return [post, ...out, ...wayOut(on, show)]
+}
+
+/** A line in the middle of the hall, for what was just done: a toast would lie under a full page. */
+export function notice({ scale, size: { cell, columns, rows } }: Show, text: string, isBad: boolean): Tag {
+  const color = parseInt(TONES[isBad ? 'red' : 'gold'].slice(1), 16)
+  const words = tag(text, color, sizeFor(cell.height))
+  words.x = Math.max(0, Math.round((columns * cell.width - words.width * words.size) / 2))
+  words.y = Math.round(rows * cell.height * 0.62)
+  return words
+}
+
+/** What is said over the way out while somebody is carried. */
+function wayOut(on: Cast, show: Show): Tag[] {
+  const held = on.carried, person = on.people.find(p => p.id === held?.id)
+  if (!held || person === undefined || show.area !== 0) return []
+  const way = exitOf(show.plan), { scale, size: { cell, columns } } = show
+  const name = cut(person.name, SHORT)
+  const words = tag(held.isOver ? `let go to stop ${name}` : 'out of this door to stop it', parseInt(TONES[held.isOver ? 'red' : 'gold'].slice(1), 16), sizeFor(cell.height))
+  const across = columns * cell.width
+  words.x = Math.max(0, Math.min(across - words.width * words.size, Math.round((way.x + way.width / 2) * scale.x - (words.width * words.size) / 2)))
+  words.y = Math.max(0, Math.round(way.y * scale.y - 12 * words.size))
+  return [words]
 }
 
 export function words(on: Cast, show: Show, clans: readonly Clan[], now: number, pointed: string | null = null): Hall {
   const { size: { rows, cell }, plan } = show
   const many = clans.length > 1
   const clanOf = new Map(clans.map(c => [c.id, c]))
-  const told = (p: Person) => { const clan = clanOf.get(p.clan); return clan === undefined ? null : about(p, clan.news, now, many) }
+  const told = (p: Person) => {
+    const clan = clanOf.get(p.clan)
+    return clan === undefined ? null : about(p, clan.news, now, many, clan.isBackground)
+  }
   // the same places once more in cells, for the pointer
   const labels: Hall['labels'] = names(on, show, clans, now).map(({ tag, ...name }) => {
     const x = Math.floor(tag.x / cell.width), y = Math.max(0, Math.min(rows - 1, Math.floor((tag.y + MIDDLE * tag.size) / cell.height)))

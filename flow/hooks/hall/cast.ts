@@ -4,7 +4,7 @@
 import type { OutfitName, PetName } from '../../types'
 import { act, atRest, lengthOf, running } from './acts'
 import type { ActName, Kind, Station } from './acts'
-import { areaFor, doorOf } from './areas'
+import { areaFor, doorOf, exitOf } from './areas'
 import { outfitOf } from './clans'
 import type { Clan } from './clans'
 import type { Deed, News } from './deeds'
@@ -12,7 +12,7 @@ import { friend } from './friends'
 import { LAND } from './garden'
 import type { Look } from './ninja'
 import type { Show } from './show'
-import { bubble, floating, mote, puff, PUFFS, said, sign, standing } from './things'
+import { bubble, floating, glow, mote, puff, PUFFS, said, sign, standing } from './things'
 import type { Item } from './things'
 import type { Sprite } from './brush'
 
@@ -24,6 +24,8 @@ const MOST_HELPERS = 6 // of one window, that are shown
 const FALL_EVERY = 90
 const STRIDE = { x: 11, y: 6 }
 const FAR = 130 // from here on it goes through smoke
+const KEPT_OUT = 80 // steps for a session sent out to be gone, before it is let in again
+const HOLD = 20 // how far below the pointer its feet hang
 
 export type Person = {
   id: string
@@ -67,6 +69,10 @@ export type Cast = {
   fellAt: number
   isCalm: boolean
   random: () => number
+  /** The window's ninja that the pointer holds, and whether it is held over the way out. */
+  carried: { id: string; isOver: boolean } | null
+  /** Sessions that were put out of the door, by the step until which they are kept out. */
+  sent: Map<string, number>
 }
 
 /** Where something is best done; the last resort is the open floor. */
@@ -79,7 +85,7 @@ const SPARE: readonly Kind[] = ['floor', 'circle', 'post', 'dummy', 'bamboo']
 /** Where the ninja stands at a place, from the middle of it. */
 const FEET: Partial<Record<ActName, readonly [number, number]>> = { cut: [-6, 0], read: [0, -5], stamp: [0, -5], tea: [-27, 0], target: [-6, 0] }
 
-export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, random })
+export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, random, carried: null, sent: new Map() })
 
 const born = (id: string, who: Person['who'], clan: Pick<Clan, 'id' | 'number'>, look: Look, name: string, step: number): Person => ({ id, who, clan: clan.id, number: clan.number, area: 0, look, name, x: 0, y: 0, at: null, act: 'stand', since: step, way: null, deed: null, next: null, once: null, hiddenTo: 0, isLeaving: false, until: 0 })
 const handsOf = (clan: string, agent: string) => `${clan}/${agent}`
@@ -109,6 +115,7 @@ function begin(on: Cast, person: Person, name: ActName): void {
 }
 /** To where `name` is done, running or through smoke, and does it there. */
 function go(on: Cast, show: Show, person: Person, name: ActName): void {
+  if (on.carried?.id === person.id) return // it goes where it is carried
   // whoever looks for something where there is no cabinet has a spyglass
   let at = placeFor(on, show, person, name)
   if (name === 'search' && at.kind !== 'cabinet') name = 'scout'
@@ -165,6 +172,7 @@ function handOut(on: Cast, show: Show, clan: Clan, deed: Deed, look: Look): void
 /** The hall has another shape: everybody finds a place in it again, without a fuss. */
 export function resettle(on: Cast, show: Show): void {
   on.smoke = []
+  on.carried = null
   for (const p of on.people) { p.at = null; p.way = null; p.hiddenTo = 0 }
   // the windows' own ninjas stay indoors, and the others fill up what room is left, in the order they came
   const placed: Person[] = on.people.filter(p => p.who === 'master')
@@ -175,10 +183,13 @@ export function resettle(on: Cast, show: Show): void {
 }
 
 /** One step for everybody. `picked` is what the person chose to wear. */
-export function advance(on: Cast, show: Show, clans: readonly Clan[], picked: OutfitName, pets: readonly PetName[]): void {
+export function advance(on: Cast, show: Show, all: readonly Clan[], picked: OutfitName, pets: readonly PetName[]): void {
   on.step += 1
   const { step } = on
-  const isMany = clans.length > 1
+  // whoever was sent out stays out while its session ends; if it does not end, it is let in again
+  for (const [id, until] of on.sent) if (step >= until || !all.some(c => c.id === id)) on.sent.delete(id)
+  const clans = all.filter(c => !on.sent.has(c.id))
+  const isMany = all.length > 1
   for (const id of on.of.keys()) if (!clans.some(c => c.id === id)) on.of.delete(id)
   for (const p of on.people) if (!clans.some(c => c.id === p.clan)) leave(on, p) // its window was closed
 
@@ -228,8 +239,10 @@ export function advance(on: Cast, show: Show, clans: readonly Clan[], picked: Ou
   on.isFresh = false
   if (on.people.some(p => p.isLeaving && step >= p.until)) on.people = on.people.filter(p => !(p.isLeaving && step >= p.until))
 
+  if (on.carried && !on.people.some(p => p.id === on.carried?.id && !p.isLeaving)) on.carried = null // its window closed meanwhile
+
   for (const p of on.people) {
-    if (p.isLeaving || step < p.hiddenTo) continue
+    if (p.isLeaving || step < p.hiddenTo || p.id === on.carried?.id) continue
     if (p.way) {
       const { x, y, act: then } = p.way, dx = x - p.x, dy = y - p.y, steps = Math.max(Math.abs(dx) / STRIDE.x, Math.abs(dy) / STRIDE.y)
       if (steps <= 1) begin(on, p, then)
@@ -311,8 +324,14 @@ export function scene(on: Cast, show: Show): Item[] {
   items.push({ sprite: sign(door.width, door.height), x: door.x, y: door.y, z: -4 })
   for (const p of on.people) {
     if (p.area !== area || step < p.hiddenTo) continue
+    // held in the air, it kicks its legs
+    if (p.id === on.carried?.id) { items.push(...running(step >> 1, p.look, p.x, p.y, false).map(item => ({ ...item, z: 9998 }))); continue }
     if (p.way) items.push(...running(step, p.look, p.x, p.y, p.way.x < p.x))
     else { const [dx, dy] = FEET[p.act] ?? [0, 0]; items.push(...act(p.act, isCalm ? 9 : step - p.since, p.look, { kind: p.at?.kind ?? 'floor', x: p.x - dx, y: p.y - dy })) }
+  }
+  if (on.carried && area === 0) {
+    const way = exitOf(plan), isOver = on.carried.isOver
+    items.push({ sprite: glow(way.width + 6, way.height + 4, isOver, isOver ? 0 : (step >> 2) & 1), x: way.x - 3, y: way.y - 3, z: 9000 })
   }
   for (const s of on.smoke) if (s.area === area && step >= s.since) items.push(floating(puff(step - s.since, s.isBlue), s.x, s.y - 11, s.y + 6))
   // the companions stay indoors
@@ -331,6 +350,12 @@ export function touched(on: Cast, x: number, y: number, area = 0): Person | Pet 
   const isAt = (p: { x: number; y: number }, wide: number, high: number) => Math.abs(p.x - x) <= wide && y <= p.y + 3 && y >= p.y - high
   return (area === 0 ? on.pets.find(p => isAt(p, 11, 17)) : undefined) ?? on.people.filter(p => p.area === area && !p.isLeaving && on.step >= p.hiddenTo && isAt(p, 13, 26)).sort((a, b) => b.y - a.y)[0] ?? null
 }
+/** The window's ninja the pointer takes hold of: where several stand in a heap, another's before one's own. */
+export function grabbed(on: Cast, x: number, y: number, area = 0): Person | null {
+  const there = on.people.filter(p => p.who === 'master' && p.area === area && !p.isLeaving && on.step >= p.hiddenTo && Math.abs(p.x - x) <= 13 && y <= p.y + 3 && y >= p.y - 26)
+  there.sort((a, b) => b.y - a.y)
+  return there.find(p => p.id !== 'own') ?? there[0] ?? null
+}
 /** Whoever asked for less motion sees them change places, and nothing else move. */
 export function calm(on: Cast, is: boolean): void {
   on.isCalm = is
@@ -344,4 +369,42 @@ export function please(on: Cast, name: PetName): void {
 /** A ninja with nothing to do waves back. */
 export function greet(on: Cast, person: Person): void {
   if (person.deed === null && person.way === null && person.once === null) { person.once = 'hello'; begin(on, person, 'hello') }
+}
+
+/** A window's ninja is taken up. Its place stays its own. */
+export function lift(on: Cast, id: string): boolean {
+  const person = on.people.find(p => p.id === id && p.who === 'master' && !p.isLeaving)
+  if (person === undefined) return false
+  on.carried = { id, isOver: false }
+  person.way = null
+  person.hiddenTo = 0
+  return true
+}
+/** It hangs from the pointer, at a spot of the hall. */
+export function carry(on: Cast, { plan }: Show, x: number, y: number): void {
+  const person = on.people.find(p => p.id === on.carried?.id)
+  if (person === undefined || on.carried === null) return
+  person.x = Math.round(Math.max(14, Math.min(plan.width - 14, x)))
+  person.y = Math.round(Math.max(26, Math.min(plan.height, y + HOLD)))
+  const way = exitOf(plan), slack = 10
+  on.carried.isOver = x >= way.x - slack && x < way.x + way.width + slack && y < way.y + way.height + slack
+}
+/** It is let go. Over the way out it leaves, and its session's id is given; elsewhere it is back at its place. */
+export function putDown(on: Cast, show: Show): string | null {
+  const held = on.carried, person = on.people.find(p => p.id === held?.id)
+  on.carried = null
+  if (held === null || person === undefined) return null
+  const smoke = (x: number, y: number) => on.smoke.push({ x, y, since: on.step, isBlue: person.look.isShadow, area: person.area })
+  if (held.isOver) {
+    // with its helpers and shadows, which go when their window is no longer there
+    leave(on, person)
+    on.sent.set(person.clan, on.step + KEPT_OUT)
+    return person.clan
+  }
+  smoke(person.x, person.y)
+  const [dx, dy] = FEET[person.act] ?? [0, 0]
+  person.at ??= placeFor(on, show, person, person.act)
+  person.x = person.at.x + dx; person.y = person.at.y + dy
+  smoke(person.x, person.y)
+  return null
 }

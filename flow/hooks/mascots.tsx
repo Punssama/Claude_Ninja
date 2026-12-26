@@ -8,6 +8,7 @@ import { bonded, grown, heartsOf, PETTED, SIDE_BY_SIDE } from './bond'
 import { looks, picks, recall } from './choices'
 import { busyWith, isTest } from './doing'
 import { PANE } from './hall'
+import { PLIST } from './plist'
 import { TELL } from './tell'
 import { began, ended, news, turned } from './hall/deeds'
 import { FIELD } from './mascot/field'
@@ -261,6 +262,7 @@ export function mascots(on: On): void {
     try {
       await $.command.register({ name: 'dojo', argumentHint: '[dojo|yard|dock|companions|outfit|season|scrolls|settings|close]', description: 'Watch Claude in every window train in one dojo, pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
       await $.command.register(TELL)
+      await $.command.register(PLIST)
       await recall($)
       const kept = heartsOf(bonded(await $.store.get('bonds').catch(() => undefined)))
       await update($, hearts, () => kept)
@@ -304,7 +306,8 @@ export function mascots(on: On): void {
     const hasRoom = columns >= SEATED_FROM && floatColumns >= FIELD.columns + 2 && floatRows >= FIELD.rows
     const guests = !hasRoom || picked === null ? null : { pets: has(picked, 'pets') ? picked.pets : [], hearts: await read($, hearts), clones: await read($, helpers), cheers: await read($, cheers), scares: await read($, scares), say: await read($, said) }
     const size = guests === null ? STAGE : FIELD
-    const told = { isCovered: await coveredNow($), keys: await read($, keys), sent: await read($, sends), isWorking, isSeated: columns >= SEATED_FROM, down, doing: await read($, doing), beat: await read($, beat), outfit }
+    const isBack = view.isScrolledBack === true && has(picked, 'hide')
+    const told = { isBack, isCovered: await coveredNow($), keys: await read($, keys), sent: await read($, sends), isWorking, isSeated: columns >= SEATED_FROM, down, doing: await read($, doing), beat: await read($, beat), outfit }
     return (
       <Box width={0}>
         <Box position="absolute" anchor="above" bottom={-2} right={2} width={size.columns} height={size.rows}>

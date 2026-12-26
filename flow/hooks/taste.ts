@@ -5,7 +5,7 @@ import { PET_NAMES } from './mascot/pets'
 import { SEASON_NAMES } from './season'
 
 export const MOST_PETS = 3
-export const FEATURES: readonly Feature[] = ['welcome', 'ninja', 'pets', 'toasts', 'weather', 'dashboard', 'words', 'hints', 'edge', 'code']
+export const FEATURES: readonly Feature[] = ['welcome', 'ninja', 'hide', 'send', 'pets', 'toasts', 'weather', 'dashboard', 'words', 'hints', 'edge', 'code']
 export const FIRST: Choices = { pets: ['fox', 'shiba'], outfit: 'shadow', season: 'auto', isChatty: true, isLively: true, off: [] }
 
 /**

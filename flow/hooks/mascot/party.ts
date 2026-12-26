@@ -49,7 +49,7 @@ export type Party = {
   grabbed: { name: PetName; x: number; y: number; isMoved: boolean } | null
 }
 /** The ninja, as far as they need to know: the row of its headband, and whether it holds still. */
-export type Host = { top: number; isStill: boolean }
+export type Host = { top: number; isStill: boolean; lift?: number }
 
 /** One thing on the sheet: `key` names its picture, `of` whose it is where the pointer can find it. */
 export type Item = { key: string; x: number; y: number; picture: readonly (readonly Cell[])[]; of?: string }
@@ -64,8 +64,8 @@ const words = (text: string, color: string, backgroundColor?: string): Cell[] =>
 type Room = { full: boolean[]; shades: { shade: Shade; x: number }[]; more: number; until: number }
 
 /** Who stands where: the clones beside the ninja, and what is left for the companions. */
-function room(party: Party, beneath: readonly Shape[]): Room {
-  const full = taken(beneath, FIELD.columns)
+function room(party: Party, beneath: readonly Shape[], lift = 0): Room {
+  const full = taken(beneath, FIELD.columns, lift)
   const shades: Room['shades'] = []
   let x = HOME - CLONE.columns
   for (const one of party.shades) {
@@ -98,7 +98,7 @@ function tag(cells: Cell[], middle: number, y: number, beneath: readonly Shape[]
 /** Everything of it to be drawn now, from back to front: behind the ninja, and in front of it. */
 export function items(party: Party, host: Host, beneath: readonly Shape[]): { back: Item[]; front: Item[] } {
   const { tick, hovered, grabbed, down } = party
-  const here = room(party, beneath)
+  const here = room(party, beneath, host.lift)
   const back: Item[] = [], front: Item[] = []
   const tags: (Item | null)[] = []
   // the nearest first: each shows its face over the back of the one before
@@ -172,7 +172,7 @@ export function pass(party: Party, host: Host, beneath: readonly Shape[], random
   party.tick += 1
   const { tick, pets, pill, isWorking } = party
   party.shades = party.shades.filter(s => s.goneAt === null || tick - s.goneAt < PUFF)
-  const here = room(party, beneath)
+  const here = room(party, beneath, host.lift)
   const open = lanes(here.full, 0, here.until)
   const places = seats(open, pets.length)
   const up = FLOOR + PET.rows - host.top
@@ -188,8 +188,8 @@ export function pass(party: Party, host: Host, beneath: readonly Shape[], random
 }
 
 /** Everyone in their place, for whoever wants nothing to move. */
-export function settled(party: Party, beneath: readonly Shape[]): void {
-  const here = room(party, beneath)
+export function settled(party: Party, beneath: readonly Shape[], lift = 0): void {
+  const here = room(party, beneath, lift)
   const places = seats(lanes(here.full, 0, here.until), party.pets.length)
   party.pets.forEach((pet, i) => Object.assign(pet, { isHidden: places[i] === undefined, x: places[i] ?? 0, up: 0, perchedAt: null, mood: 'sit', isLeft: false, cameAt: -99 }))
   for (const one of party.shades) one.cameAt = -99

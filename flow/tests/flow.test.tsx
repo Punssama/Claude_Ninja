@@ -185,6 +185,10 @@ test('it finds the tallest free place, and keeps to the lowest rows while Claude
   expect(footing([{ y: 5, rows: 2, kind: 'interface' }], 4)).toEqual({ floor: 5, rows: 4 })
   expect(footing([{ y: 6, rows: 1, kind: 'interface' }], 4)).toEqual({ floor: 7, rows: 4 }) // the border itself
   expect(footing([{ y: 5, rows: 1, kind: 'interface' }, { y: 3, rows: 1, kind: 'conversation' }], 4)).toEqual({ floor: 3, rows: 2 })
+  // a name is written on the border: it stands on the name, and on a notice that lies on the name
+  expect(footing([], 4, 1)).toEqual({ floor: 7, rows: 4 })
+  expect(footing([{ y: 6, rows: 1, kind: 'interface' }], 4, 1)).toEqual({ floor: 6, rows: 4 })
+  expect(footing([{ y: 6, rows: 1, kind: 'conversation' }], 4, 1)).toEqual({ floor: 6, rows: 3 })
 })
 
 test('the ninja is drawn finely in every terminal that draws the dots itself', async ($, on) => {

@@ -5,7 +5,8 @@ import type { EngineInterface } from 'claude-code'
 import { gather, number, roll } from './clans'
 import type { Clan, Roll } from './clans'
 import { news } from './deeds'
-import { sessionsIn } from './watch'
+import { askedIn } from '../procs'
+import { sessionsIn, transcriptOf } from './watch'
 import type { Files, Session } from './watch'
 
 const FIRST = 192 * 1024 // bytes at the end of a transcript read on coming in; some bookkeeping rows are large
@@ -37,6 +38,34 @@ export async function openNow($: EngineInterface): Promise<{ own: string; sessio
   const { own, sessions } = await around($)
   number(kept.known, sessions)
   return { own, sessions, numbers: kept.known }
+}
+
+const ASKED_IN = 96 * 1024 // bytes at the end of a transcript, to find what was last asked
+const heard = new Map<string, { at: number; asked: string }>()
+
+/** Every session and what it was last asked, for `/plist`. */
+export async function listed($: EngineInterface): Promise<{
+  own: string; sessions: Session[]; numbers: ReadonlyMap<string, number>
+  asked: ReadonlyMap<string, string>
+}> {
+  const { files, config, own, sessions } = await around($)
+  number(kept.known, sessions)
+  const asked = new Map<string, string>()
+  for (const session of sessions) {
+    const { file } = await transcriptOf(files, config, session)
+    const found = await files.stat(file)
+    if (found === null) continue
+    let last = heard.get(session.id)
+    if (last?.at !== found.mtimeMs) {
+      const from = Math.max(0, found.size - ASKED_IN)
+      const text = await files.read(file, from, found.size - from).catch(() => '')
+      // a long turn pushes the prompt out of what is read: what was known before still holds
+      last = { at: found.mtimeMs, asked: askedIn(text.split('\n')) || (last?.asked ?? '') }
+      heard.set(session.id, last)
+    }
+    asked.set(session.id, last.asked)
+  }
+  return { own, sessions, numbers: kept.known, asked }
 }
 
 /** Everybody in the hall, this window among them. */

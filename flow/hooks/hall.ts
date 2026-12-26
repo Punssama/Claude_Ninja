@@ -7,7 +7,9 @@ import type { Hall, PetName } from '../types'
 import { picks } from './choices'
 import { has } from './taste'
 import { doorOf, nextArea } from './hall/areas'
-import { advance, calm, cast, greet, please, resettle, scene, touched } from './hall/cast'
+import {
+  advance, calm, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
+} from './hall/cast'
 import type { Cast } from './hall/cast'
 import type { Clan } from './hall/clans'
 import { news } from './hall/deeds'
@@ -17,7 +19,7 @@ import { clansNow } from './hall/guests'
 import { plan } from './hall/room'
 import { build, put, ROOM } from './hall/show'
 import type { Show, Size } from './hall/show'
-import { tags, words } from './hall/words'
+import { notice, tags, words } from './hall/words'
 import { yardPlan } from './hall/yard'
 import { outfitNow, seasonNow } from './today'
 
@@ -78,7 +80,7 @@ export async function hallNow($: EngineInterface, columns: number, rows: number)
     next.area = view // the yards after the first share its picture
     show = next
     if (isReshaped) resettle(on, show)
-    put(show, scene(on, show), tags(on, show, clans, clock, pointed))
+    put(show, scene(on, show), labelled(show))
   }
   // what was last said may be of the place just left
   if (show !== null && said.area !== view) said = words(on, show, clans, clock, pointed)
@@ -129,7 +131,7 @@ async function step($: EngineInterface): Promise<void> {
     if (isAway && beats % 2 === 0) return
     for (let i = 0; i < (isAway ? 2 : 1); i++) advance(on, show ?? unseen, clans, outfit, pets)
     if (show !== null) {
-      const changed = put(show, scene(on, show), tags(on, show, clans, clock, pointed))
+      const changed = put(show, scene(on, show), labelled(show))
       const answers = await Promise.all(changed.map(({ key, png }) => $.ui.blit({ requestId: PANE, key, source: { png } })))
       if (answers.some(a => a.deny === undefined)) { missed = 0; isHidden = false }
       else if (answers.length > 0) {
@@ -174,6 +176,77 @@ export function touchHall(column: number, row: number): { pet: PetName } | { win
   if ('who' in who) { greet(on, who); return who.clan === 'own' ? null : { window: who.number } }
   please(on, who.name)
   return { pet: who.name }
+}
+// what was last done to a session, said in the hall for a while
+let outcome = { text: '', isBad: false, until: 0 }
+const NOTICE_STEPS = 48
+export function noteHall(text: string, isBad = false): void {
+  outcome = { text, isBad, until: on.step + NOTICE_STEPS }
+}
+function labelled(shown: Show) {
+  const all = tags(on, shown, clans, clock, pointed)
+  return on.step < outcome.until ? [...all, notice(shown, outcome.text, outcome.isBad)] : all
+}
+
+/** A column and row of the hall as a spot in its own pixels. */
+function spot(column: number, row: number): { x: number; y: number } | null {
+  if (show === null) return null
+  const { size: { cell }, scale } = show
+  return { x: ((column + 0.5) * cell.width) / scale.x, y: ((row + 0.5) * cell.height) / scale.y }
+}
+// the window's ninja the pointer is down on: it is lifted when the pointer moves, else it was a click
+let held: { id: string; column: number; row: number } | null = null
+
+/** What has changed goes out at once, so that a carried ninja keeps up with the hand. */
+async function redraw($: EngineInterface): Promise<void> {
+  if (show === null) return
+  const changed = put(show, scene(on, show), labelled(show))
+  await Promise.all(changed.map(({ key, png }) => $.ui.blit({ requestId: PANE, key, source: { png } })))
+}
+/** The pointer goes down. Says whether a window's ninja is there, whose click is told at its release. */
+export async function holdHall($: EngineInterface, column: number, row: number): Promise<boolean> {
+  await cancelHall($)
+  const at = spot(column, row)
+  const who = at === null || show === null ? null : grabbed(on, at.x, at.y, show.area)
+  if (who === null) return false
+  held = { id: who.id, column, row }
+  return true
+}
+/** The pointer moves while down: the ninja goes with it. `own` where it is this window's, which stays. */
+export async function dragHall($: EngineInterface, column: number, row: number): Promise<'own' | null> {
+  const at = spot(column, row)
+  if (held === null || at === null || show === null) return null
+  if (on.carried === null) {
+    if (column === held.column && row === held.row) return null
+    const picked = await picks($)
+    if (held === null || (picked !== null && !has(picked, 'send'))) return null
+    if (held.id === 'own') { held = null; return 'own' }
+    lift(on, held.id)
+  }
+  carry(on, show, at.x, at.y)
+  await redraw($)
+  return null
+}
+/** The pointer is let go: a session to end, a click where nothing was carried, or nothing. */
+export async function dropHall($: EngineInterface): Promise<{ stop: string } | 'click' | null> {
+  const was = held
+  held = null
+  if (on.carried === null) return was === null ? null : 'click'
+  const out = show === null ? null : putDown(on, show)
+  await redraw($)
+  return out === null ? null : { stop: out }
+}
+/** The pointer left the hall with somebody: back it goes. */
+export async function cancelHall($: EngineInterface): Promise<void> {
+  held = null
+  if (on.carried === null || show === null) return
+  on.carried.isOver = false
+  putDown(on, show)
+  await redraw($)
+}
+/** A session sent out did not end: its ninja is let in again. */
+export function keepHall(id: string): void {
+  on.sent.delete(id)
 }
 export function calmHall(is: boolean): void {
   calm(on, is)

@@ -6,7 +6,7 @@ import type { News } from './deeds'
 import { Watch } from './watch'
 import type { Files, Session } from './watch'
 
-export type Clan = { id: string; number: number; name: string; news: News; isOwn: boolean }
+export type Clan = { id: string; number: number; name: string; news: News; isOwn: boolean; isBackground?: boolean }
 export const MOST_CLANS = 7
 
 /** Colors as far from one another as they come; the first window wears what the person picked. */
@@ -38,7 +38,7 @@ export async function gather(kept: Roll, files: Files, config: string, sessions:
     let watch = kept.watches.get(session.id)
     if (watch === undefined) kept.watches.set(session.id, (watch = new Watch(files, config, quiet(), first)))
     await watch.read(session, now).catch(() => {})
-    clans.push({ id: session.id, number: n, name: nameOf(session), news: watch.news, isOwn })
+    clans.push({ id: session.id, number: n, name: nameOf(session), news: watch.news, isOwn, isBackground: session.isBackground })
   }
   // this window before its file is written
   if (own && !clans.some(c => c.isOwn)) clans.unshift({ id: own.id, number: 1, name: 'Claude', news: own.news, isOwn: true })

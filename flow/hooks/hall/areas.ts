@@ -20,6 +20,14 @@ export function nextArea(people: readonly Person[], area: number): number {
 }
 export const titleOf = (area: number): string => (area === 0 ? 'Dojo' : area === 1 ? 'Yard' : `Yard ${area}`)
 
+/** The way out of the dojo: the sliding door in the wall. */
+export function exitOf({ width, wall, things }: Show['plan']): { x: number; y: number; width: number; height: number } {
+  const door = things.window
+  // a hall too narrow to have the door lets them out over the middle of the wall
+  if (door === undefined) return { x: Math.round(width / 2) - 40, y: 0, width: 80, height: wall }
+  return { x: door.x, y: door.y, width: door.width, height: door.height }
+}
+
 export type Door = { text: string; x: number; y: number; width: number; height: number; to: number }
 /** The signpost to the next place, in the hall's pixels: what it says, and where it stands. */
 export function doorOf(on: Cast, { plan, size: { cell }, scale, area }: Show): Door {

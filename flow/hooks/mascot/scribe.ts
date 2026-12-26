@@ -22,6 +22,8 @@ export type Scene =
   | { kind: 'sleep'; strokes: number; frame: number }
   | { kind: 'forge'; frame: number }
   | { kind: 'done'; frame: number }
+  /** The sign it casts a jutsu with, as it goes or has just come. */
+  | { kind: 'seal'; frame: number }
   /** One of the scenes in work.ts. */
   | { kind: 'work'; name: WorkName; frame: number }
 
@@ -109,7 +111,20 @@ function brush(c: Canvas, x: number, isDown: boolean, desk: number): void {
 }
 
 /** With fewer `rows` than its own it does not get cut: the scroll gets narrow, then hides all but its eyes. */
+/** Hands together before its chest and eyes shut, while chakra rises around it. */
+function seal(c: Canvas, frame: number): void {
+  head(c, 12, 'closed', (frame * Math.PI * 2) / 9)
+  body(c, 12)
+  c.rect(14, 6, 16, 9, 'wrap'); c.rect(22, 6, 24, 9, 'wrap')
+  c.rect(16, 6, 22, 9, 'skin'); c.rect(18, 6, 20, 9, 'orangeDark')
+  for (let k = 0; k < 5; k++) {
+    const x = [6, 30, 36, 2, 40][k]!, y = 11 - ((frame * 2 + k * 3) % 8)
+    c.rect(x, y, x + 2, y + 1, k % 2 === 0 ? 'air' : 'aura')
+  }
+}
+
 function draw(c: Canvas, scene: Scene, rows: number, down: 2 | 3): void {
+  if (scene.kind === 'seal') { seal(c, scene.frame); return }
   if (scene.kind === 'forge') { forge(c, scene.frame); return }
   if (scene.kind === 'done') { done(c, scene.frame); return }
   if (scene.kind === 'work') { work(c, scene.name, scene.frame, rows < SCRIBE.rows); return }

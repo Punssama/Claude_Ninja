@@ -11,7 +11,11 @@ export type Files = {
   stat: (path: string) => Promise<{ size: number; mtimeMs: number } | null>
   read: (path: string, offset: number, length: number) => Promise<string>
 }
-export type Session = { pid: number; id: string; cwd: string; folder: string; title: string; status: 'busy' | 'waiting' | 'idle'; since: number; began: number; needs: string }
+export type Session = { pid: number; id: string; cwd: string; folder: string; title: string; status: 'busy' | 'waiting' | 'idle'; since: number; began: number; needs: string
+  /** Runs without a window, under Claude Code's own service, which knows it as `job`. */
+  isBackground: boolean; job: string
+  /** When its process began, to tell it from another that was given the same number. */
+  procStart: string }
 
 const SILENT = 15 * 60_000 // a helper that wrote nothing for so long is gone
 const MOST_AT_ONCE = 2 * 1024 * 1024
@@ -34,10 +38,25 @@ export async function sessionsIn(files: Files, config: string, isRunning: (pid: 
         title: typeof d.name === 'string' && d.nameSource !== 'derived' ? d.name : '', // a name made from the folder says no more than the folder
         status: status === 'busy' || status === 'waiting' ? status : 'idle', since: Number(d.statusUpdatedAt ?? 0),
         began: Number(d.startedAt ?? 0), needs: typeof waitingFor === 'string' ? waitingFor : 'an answer',
+        isBackground: d.kind === 'bg', job: typeof d.jobId === 'string' ? d.jobId : '', procStart: typeof d.procStart === 'string' ? d.procStart : '',
       })
     } catch { /* being written, or gone */ }
   }
   return out.sort((a, b) => a.began - b.began)
+}
+
+/** Where the transcript of a session is, or will be. */
+export async function transcriptOf(files: Files, config: string, { id, cwd }: Session):
+Promise<{ file: string; isThere: boolean }> {
+  const projects = `${config}/projects`
+  const file = `${projects}/${cwd.replace(/[^a-zA-Z0-9]/g, '-')}/${id}.jsonl`
+  if ((await files.stat(file)) !== null) return { file, isThere: true }
+  // a very long path is kept under a shortened name
+  for (const folder of await files.list(projects)) {
+    const other = `${projects}/${folder}/${id}.jsonl`
+    if ((await files.stat(other)) !== null) return { file: other, isThere: true }
+  }
+  return { file, isThere: false }
 }
 
 /** The whole lines a file has gained since the last look. */
@@ -99,16 +118,10 @@ export class Watch {
     this.first = first
   }
 
-  private async transcript({ id, cwd }: Session): Promise<string> {
+  private async transcript(session: Session): Promise<string> {
     if (this.path !== '') return this.path
-    const projects = `${this.config}/projects`
-    const file = `${projects}/${cwd.replace(/[^a-zA-Z0-9]/g, '-')}/${id}.jsonl`
-    if ((await this.files.stat(file)) !== null) return (this.path = file)
-    // a very long path is kept under a shortened name
-    for (const folder of await this.files.list(projects)) {
-      const other = `${projects}/${folder}/${id}.jsonl`
-      if ((await this.files.stat(other)) !== null) return (this.path = other)
-    }
+    const { file, isThere } = await transcriptOf(this.files, this.config, session)
+    if (isThere) this.path = file
     return file
   }
 

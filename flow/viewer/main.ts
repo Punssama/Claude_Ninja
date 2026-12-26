@@ -8,7 +8,9 @@ import { plates, standing } from '../hooks/dojo/hall'
 import type { Plate } from '../hooks/dojo/hall'
 import { widthOf } from '../hooks/dojo/page'
 import { doorOf, nextArea } from '../hooks/hall/areas'
-import { advance, cast, greet, please, resettle, scene, touched } from '../hooks/hall/cast'
+import {
+  advance, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
+} from '../hooks/hall/cast'
 import type { Clan } from '../hooks/hall/clans'
 import { hourOf } from '../hooks/hall/garden'
 import type { Hour } from '../hooks/hall/garden'
@@ -16,9 +18,9 @@ import { build, put } from '../hooks/hall/show'
 import type { Show } from '../hooks/hall/show'
 import { tags, words } from '../hooks/hall/words'
 import { SEASONS, seasonOf } from '../hooks/season'
-import { shaped } from '../hooks/taste'
+import { has, shaped } from '../hooks/taste'
 import type { Choices, Hall } from '../types'
-import { clans as open, CONFIG } from './feed'
+import { clans as open, CONFIG, end } from './feed'
 
 const STEP_MS = 125
 const FEED_MS = 500, CHOICES_MS = 3000
@@ -33,6 +35,7 @@ and a color of its own; whoever it sends out wears the same.
 
   q, Esc    leave       t  change the light       mouse  point to read more, click to say hello
   y         the yard, where those go who find no room indoors (or click the signpost)
+  drag      a window's ninja out through the sliding door, to stop its session (its talk is kept)
 
 Give Claude its work in another terminal, or start it with \`claude --dojo\`.`
 
@@ -125,6 +128,9 @@ let head = '', foot = '', told = ''
 let isDirty = true // everything is drawn anew
 let isAway = false
 let fedAt = 0, chosenAt = 0
+// the window's ninja the mouse is down on, and what was last done to a session, told for a while
+let held: { id: string; column: number; row: number } | null = null
+let notice = { text: '', until: 0 }
 let isReading = false
 let timer: NodeJS.Timeout | undefined
 
@@ -140,8 +146,9 @@ function header(columns: number): string {
 
 function footer(words: Hall, columns: number): string {
   const { text, color } = standing(words, Date.now(), Math.floor(Date.now() / 1000) % 2 === 0)
-  const hint = 'y dojo/yard · t light · q quit '
-  const left = fit(` ${clans.length === 0 ? 'Nobody trains yet' : text}`, columns - widthOf(hint) - 1)
+  const hint = has(choices, 'send') ? 'drag out to stop · y yard · q quit ' : 'y dojo/yard · t light · q quit '
+  const told = Date.now() < notice.until ? notice.text : clans.length === 0 ? 'Nobody trains yet' : text
+  const left = fit(` ${told}`, columns - widthOf(hint) - 1)
   return paint(color, left) + ' '.repeat(Math.max(1, columns - widthOf(left) - widthOf(hint))) + paint(FAINT, hint)
 }
 
@@ -222,21 +229,59 @@ function walk(): void {
 
 function mouse(button: number, column: number, row: number, isDown: boolean): void {
   const isMove = (button & 32) !== 0
+  if (show === null) return
+  const x = column - (show.left ?? 0), y = row - TOP - (show.top ?? 0) // of the picture
+  const px = ((x + 0.5) * show.size.cell.width) / show.scale.x
+  const py = ((y + 0.5) * show.size.cell.height) / show.scale.y
+  if (!isDown && !isMove) { release(); return }
+  if (isMove && held !== null && (button & 3) === 0) {
+    if (on.carried === null) {
+      if (column === held.column && row === held.row) return
+      if (!has(choices, 'send')) { held = null; return }
+      lift(on, held.id)
+    }
+    carry(on, show, px, py)
+    soon()
+    return
+  }
   if (row === 0) return
-  const x = column - (show?.left ?? 0), y = row - TOP - (show?.top ?? 0) // of the picture
   if (isMove) {
     const id = under(x, y)?.id ?? null
     if (id !== pointed) { pointed = id; soon() }
     return
   }
-  if (!isDown || (button & 3) !== 0 || show === null) return
-  const px = ((x + 0.5) * show.size.cell.width) / show.scale.x, py = ((y + 0.5) * show.size.cell.height) / show.scale.y
+  if (!isDown || (button & 3) !== 0) return
+  release() // one whose release was never heard
   const door = doorOf(on, show)
   if (px >= door.x - 2 && px < door.x + door.width + 2 && py >= door.y - 2 && py < door.y + door.height + 4) { walk(); return }
   const who = touched(on, px, py, show.area)
   if (who === null) return
   if (!('who' in who)) please(on, who.name)
+  else if (who.who === 'master') held = { id: (grabbed(on, px, py, show.area) ?? who).id, column, row }
   else greet(on, who)
+}
+
+/** The mouse is let go: out of the door a session ends; on the spot it was only a click. */
+function release(): void {
+  const was = held
+  held = null
+  if (show === null) return
+  if (on.carried === null) {
+    const person = on.people.find(p => p.id === was?.id)
+    if (person) greet(on, person)
+    return
+  }
+  const clan = clans.find(c => c.id === on.carried?.id)
+  const id = putDown(on, show)
+  soon()
+  if (id === null || clan === undefined) return
+  const name = `${clan.number} ${clan.name}`
+  notice = { text: `Stopping ${name}…`, until: Date.now() + 8000 }
+  end(id).then(isDone => {
+    if (!isDone) on.sent.delete(id)
+    const text = isDone ? `Stopped ${name} · claude --resume keeps its talk` : `Could not stop ${name}`
+    notice = { text, until: Date.now() + 6000 }
+  }, () => {})
 }
 
 const INPUT = /\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[([IO])|\x1b\[6;(\d+);(\d+)t|\x1b_G[^\x1b]*\x1b\\|\x1b\[[\d;?<>]*[A-Za-z~]|\x1b.|[\s\S]/g

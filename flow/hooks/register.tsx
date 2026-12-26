@@ -8,6 +8,7 @@ import { standing } from './rank'
 import { dashboard, drawnFor, rowsOf } from './dashboard'
 import { fold } from './fold'
 import { gate } from './gate'
+import { plist } from './plist'
 import { tell } from './tell'
 import { fresh, live } from './live'
 import { coveredNow, pulseNow } from './pulse'
@@ -69,6 +70,7 @@ export const register: Register = on => {
   tell(on)
   mascots(on)
   gate(on)
+  plist(on)
 
   // The welcome: the ninja, the way to your next rank, the last two weeks, and a proverb for the day.
   on('ui.render', { component: 'Welcome' }, async ($, e, next) => {

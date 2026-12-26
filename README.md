@@ -4,7 +4,9 @@
 
 Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang làm, mỗi subagent là một phân thân, có thú đồng hành, dashboard chuyển động và một Dojo chung, nơi mọi cửa sổ Claude đang mở cùng tập để bạn ngồi xem. Phần nào không thích thì tắt, về lại Claude gốc.
 
-![Màn hình chào](docs/screenshots/welcome.png)
+![Demo: ninja diễn theo việc Claude làm, Dojo chung, kéo ninja ra cửa, /plist và phần cài đặt](docs/demo.webp)
+
+Video 85 giây, không tiếng, quay một phiên demo với dữ liệu và câu trả lời giả. Muốn tua hay tạm dừng thì xem [bản MP4](docs/demo.mp4).
 
 ## Có gì trong đó
 
@@ -15,10 +17,15 @@ Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang
 | Phân thân | Mỗi subagent Claude gọi ra là một phân thân đứng cạnh |
 | Thú đồng hành | Tối đa 3 con trong 7 con: đệ tử, cáo, shiba, mèo, cóc, cú, rồng |
 | Dojo (`/dojo`) | Một sảnh tập pixel art và sân ngoài trời theo mùa cho mọi cửa sổ Claude đang mở, phòng chọn thú, trang phục, mùa, thành tích và cài đặt |
+| Quản lý session | `/plist` liệt kê mọi session Claude Code trên máy để mở hoặc dừng; kéo ninja ra cửa Dojo cũng dừng được |
 | Dashboard | Giới hạn 5 giờ, context, giới hạn tuần, model, việc đang làm, chi phí |
 | Lặt vặt | Màu Samurai, hoa/đom đóm/lá/tuyết rơi theo mùa, chữ chờ theo phong cách võ đường, vạch đỏ ở prompt của bạn, tiêu đề cho khối code |
 
+![Màn hình chào](docs/screenshots/welcome.png)
+
 ![Claude đang làm việc, hai phân thân đứng cạnh](docs/screenshots/working.png)
+
+Khi bạn cuộn lên đọc lại, ninja và thú niệm chú biến mất để khỏi che chữ. Về cuối chat hoặc gõ tiếp thì chúng hiện ra.
 
 ## Yêu cầu
 
@@ -78,7 +85,7 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | --- | --- |
 | `claude` | Claude Code như thường, có giao diện ninja |
 | `claude --dojo` | Mở Claude với Dojo ghép cạnh ô prompt. Kèm được các flag khác, ví dụ `claude --dojo --model opus` |
-| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Chỉ đọc, không tác động gì tới chúng. Cần kitty hoặc Ghostty, không chạy trong tmux |
+| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Chỉ để xem, trừ khi bạn kéo một ninja ra cửa để dừng nó. Cần kitty hoặc Ghostty, không chạy trong tmux |
 
 ### Trong Claude Code
 
@@ -94,6 +101,7 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | `/dojo season` | Chọn thứ rơi ngoài cửa sổ |
 | `/dojo scrolls` | Cuộn thành tích |
 | `/dojo settings` | Bật/tắt từng phần |
+| `/plist` | Mọi session Claude Code đang chạy trên máy |
 | `/tell 2 <lời nhắn>` | Gửi lời nhắn cho Claude ở cửa sổ số 2. Gõ `/tell` không kèm gì để xem danh sách cửa sổ |
 
 ### Phím trong Dojo
@@ -105,9 +113,10 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | `Enter`, `Space`, bấm chuột | Chọn hoặc bật/tắt |
 | `t` | Đổi ánh sáng sảnh tập |
 | `y` | Qua lại giữa sảnh và sân (hoặc bấm biển chỉ đường trong tranh) |
+| Giữ chuột, kéo ninja ra cửa | Dừng session đó |
 | `Esc` | Về lại Claude |
 
-Lệnh `dojo` riêng: `q`/`Esc` thoát, `t` đổi ánh sáng, `y` ra sân, bấm vào ai đó để chào.
+Lệnh `dojo` riêng: `q`/`Esc` thoát, `t` đổi ánh sáng, `y` ra sân, bấm vào ai đó để chào, kéo ra cửa để dừng.
 
 ## Một Dojo cho mọi cửa sổ
 
@@ -138,6 +147,34 @@ Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110
 - Claude bên kia nhận nó như tin nhắn từ một phiên khác (`Message from @…`), làm trong phạm vi quyền của chính nó. Câu trả lời và các hộp xin quyền nằm ở cửa sổ đó.
 - `/tell` chỉ chuyển lời nhắn, không chạy được lệnh `/…` ở cửa sổ khác.
 
+## Dừng một session: kéo ninja ra cửa
+
+Tắt giao diện đi (ví dụ với một session trong `claude agents`) thì tiến trình vẫn chạy nền, và ninja của nó vẫn ngồi nghỉ trong sảnh. Muốn dừng hẳn, giữ chuột vào ninja đó, kéo tới cánh cửa trượt ở tường sau rồi thả.
+
+![Kéo ninja ra cửa để dừng session](docs/screenshots/drag.png)
+
+- Thả ở cửa là dừng ngay, không hỏi lại. Thả chỗ khác thì ninja về chỗ cũ.
+- Cuộc trò chuyện vẫn còn, mở lại bằng `claude --resume`.
+- Cửa sổ bạn đang ngồi thì không dừng kiểu này được (dùng `/exit`).
+- Làm được ở `/dojo`, ở khung ghép cạnh ô prompt và ở lệnh `dojo`. Cần kitty hoặc Ghostty.
+- Không muốn có thì tắt **Drag to stop** trong Settings.
+
+## `/plist`: mọi session trên máy
+
+Giống `/resume` nhưng cho cả máy: mọi session đang chạy ở bất kỳ thư mục nào, có cửa sổ hay chạy nền, đang làm hay đang nghỉ, câu bạn hỏi gần nhất và RAM đang chiếm.
+
+![Danh sách session của /plist](docs/screenshots/plist.png)
+
+| Phím | Tác dụng |
+| --- | --- |
+| Mũi tên lên, xuống | Chọn session |
+| `Enter` hoặc `[ open ]` | Session chạy nền: mở một cửa sổ terminal mới với `claude attach`. Session đang có cửa sổ: đưa cửa sổ đó lên trước (mới làm được trên Hyprland, nơi khác thì cho biết thư mục của nó) |
+| `k` hai lần, hoặc bấm `[ stop ]` hai lần | Dừng session |
+| `r` | Đọc lại danh sách |
+| `Esc` | Đóng |
+
+Phần mở và dừng session (cả kéo thả) mới thử trên Linux với kitty. Trên Windows, dừng hoặc mở một session đang có cửa sổ nhiều khả năng chưa chạy được.
+
 ## Bật/tắt từng phần
 
 `/dojo settings` (tab 6). Lựa chọn được nhớ cho mọi phiên.
@@ -150,6 +187,8 @@ Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110
 | Welcome ninja | Màn hình chào và mascot mặc định của Claude |
 | Small ninja | Không còn gì cạnh ô nhập |
 | Companions | Ninja đứng một mình |
+| Hide to read | Ninja ở lại khi bạn cuộn lên đọc |
+| Drag to stop | Kéo ninja không dừng được session |
 | Talk | Ninja không nói |
 | Toasts | Không thông báo lên cấp, thành tích |
 | Weather | Không có hoa, tuyết rơi |
@@ -183,7 +222,7 @@ claude plugin validate flow
 claude plugin test flow
 ```
 
-Ảnh chụp trong README lấy từ một phiên demo với dữ liệu giả.
+Video và ảnh chụp trong README lấy từ các phiên demo với dữ liệu giả.
 
 ## Ghi nhận
 

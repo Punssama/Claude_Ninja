@@ -13,7 +13,7 @@ const room = atom(ROOM, 'companions' as Room)
 /** The dojo as it is opened on a full page. */
 export const PAGE = { id: PANE, title: '道場 Dojo', placement: 'full', focus: true, closeOnEscape: true, rows: 3 } as const
 /** The hall beside or above the chat, without the keyboard: the prompt box stays theirs, with all it can do. */
-export const DOCK = { id: PANE, title: '道場 Dojo', rows: 11, columns: 100 } as const
+export const DOCK = { id: PANE, title: '道場 Dojo', rows: 19, columns: 100 } as const // above the chat, tall enough for the whole room
 
 /** `claude --dojo` marks the session it starts. */
 export async function arrive($: EngineInterface): Promise<void> {

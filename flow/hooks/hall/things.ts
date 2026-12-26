@@ -220,6 +220,14 @@ export const sign = (wide: number, high: number): Sprite => once(`sign${wide}x${
   rect(on, 3, high - 1, 2, 5, WOOD.dark); rect(on, wide - 5, high - 1, 2, 5, WOOD.dark)
   rect(on, 0, 0, wide, high, WOOD.dark); rect(on, 1, 1, wide - 2, high - 2, 0x3a2118); rect(on, 0, 0, wide, 1, WOOD.glow); dot(on, 1, 1, GOLD); dot(on, wide - 2, 1, GOLD)
 })
+/** A light round the door somebody can be put out of: it blinks while they are carried, and is red over it. */
+export const glow = (wide: number, high: number, isOver: boolean, beat: number): Sprite => once(`glow${wide}x${high}/${isOver}/${beat}`, wide, high, on => {
+  const color = isOver ? RED : beat === 0 ? GOLD : PAPER
+  for (let i = 0; i < (isOver ? 4 : 2); i++) {
+    rect(on, i, i, wide - 2 * i, 1, color); rect(on, i, high - 1 - i, wide - 2 * i, 1, color)
+    rect(on, i, i, 1, high - 2 * i, color); rect(on, wide - 1 - i, i, 1, high - 2 * i, color)
+  }
+}, null)
 /** A petal, a leaf, a flake or a firefly near the ground. */
 export const mote = (color: number, turn: 0 | 1): Sprite => once(`mote${color}/${turn}`, 3, 3, on => {
   if (turn === 0) rect(on, 0, 1, 3, 1, color); else { rect(on, 1, 0, 1, 3, color); dot(on, 0, 1, color) }

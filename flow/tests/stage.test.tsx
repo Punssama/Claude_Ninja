@@ -10,6 +10,7 @@ import * as ninjas from '../hooks/mascot/life'
 import * as parties from '../hooks/mascot/party'
 import type { Guests } from '../hooks/mascot/party'
 import { PET, PET_NAMES, PETS } from '../hooks/mascot/pets'
+import { HUSH, LEAVE, look, veil, watch } from '../hooks/mascot/veil'
 import { scribe, SCRIBE } from '../hooks/mascot/scribe'
 import { seasonOf } from '../hooks/season'
 import { counted, freshly, joined, nothing, SCROLLS } from '../hooks/tally'
@@ -295,4 +296,124 @@ test('a limit that comes near is told once, and the dashboard moves only while t
   await turn(96)
   await clock.advance(8000)
   expect(await frames()).toBe(1)
+})
+
+test('where a session has its name on the border, everybody stands on the name and nobody behind it', async ($, on) => {
+  const clock = mock.clock(on, { now: NOON })
+  mock.env(on, { WT_SESSION: '1' })
+  mock.store(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'dojo' } }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(WIDE)
+  await ui.resize(FIELD)
+  await clock.advance(1500)
+  await ui.advance(110 * 100) // past the greeting, everybody at rest
+  const stage = async () => linesOf(await ui.drawn({ in: 'stage' }))
+  const inked = (lines: string[]) => lines.filter(line => line.trim() !== '').length
+  const bare = await stage()
+  expect((bare[FIELD.rows - 1] ?? '').trim()).not.toBe('')
+  // as a named session reports its border: the name to the right, the rest of the line beside it
+  await ui.setBeneath([{ x: 2, y: 7, columns: 36, rows: 1, kind: 'interface' }, { x: 0, y: 7, columns: 2, rows: 1, kind: 'conversation' }])
+  await ui.advance(110 * 4)
+  const named = await stage()
+  expect((named[FIELD.rows - 1] ?? '').trim()).toBe('')
+  // nothing of anybody is lost: they are all one row higher, the ninja on the right as well
+  const ninja = (lines: string[]) => lines.filter(line => [...line].slice(20).join('').trim() !== '').length
+  expect(inked(named)).toBe(inked(bare))
+  expect(ninja(bare)).toBeGreaterThan(1)
+  expect(ninja(named)).toBe(ninja(bare))
+  // their heads are where they were, a row up (tails may be in another frame of their wag)
+  const heads = (lines: string[]) => lines.map(line => [...line].slice(0, HOME).join('')).join('\n').trim().split('\n')[0]
+  expect(heads(named)).toBe(heads(bare))
+  // the pointer still finds a companion where it is seen now
+  await ui.pointer({ type: 'move', x: 13, y: 4 })
+  expect(textOf(await ui.drawn({ in: 'stage' }))).toContain(PETS.fox.name)
+  await ui.pointer({ type: 'leave', x: 13, y: 4 })
+  // a notice on top of the name is stood upon in turn, and the name gone, down they come again
+  await ui.setBeneath([{ x: 20, y: 6, columns: 18, rows: 1, kind: 'interface' }, { x: 2, y: 7, columns: 36, rows: 1, kind: 'interface' }])
+  await ui.advance(110 * 40)
+  const both = await stage()
+  expect((both[FIELD.rows - 1] ?? '').trim()).toBe('')
+  expect([...(both[FIELD.rows - 2] ?? '')].slice(20).join('').trim()).toBe('')
+  expect(ninja(both)).toBeGreaterThan(1)
+  // and so it is with the lines of the chat above, as after an answer
+  await ui.setBeneath([{ x: 0, y: 3, columns: 38, rows: 1, kind: 'conversation' }, { x: 20, y: 6, columns: 18, rows: 1, kind: 'interface' }, { x: 2, y: 7, columns: 36, rows: 1, kind: 'interface' }])
+  await ui.advance(110 * 40)
+  expect(ninja(await stage())).toBeGreaterThan(1)
+  // words on the row over the name, where the companions were: they move away, and nobody loses their feet
+  await ui.setBeneath([{ x: 0, y: 6, columns: 15, rows: 1, kind: 'conversation' }, { x: 2, y: 7, columns: 36, rows: 1, kind: 'interface' }])
+  await ui.advance(110 * 40)
+  expect(home(await ui.drawn({ in: 'stage' }))).toBe('')
+  await ui.setBeneath([])
+  await ui.advance(110 * 40)
+  expect(((await stage())[FIELD.rows - 1] ?? '').trim()).not.toBe('')
+})
+
+test('the jutsu: a seal, smoke, nothing; back only after a moment at the foot, or at once at a key', () => {
+  const it = veil(false)
+  expect(watch(it, 100, false, -99, false)).toBe(false)
+  expect(watch(it, 101, true, -99, false)).toBe(true)
+  expect(look(it, 101)).toEqual({ isThere: true, isSealing: true, cloud: null })
+  expect(look(it, 104)).toEqual({ isThere: false, isSealing: false, cloud: 0 })
+  expect(look(it, 101 + LEAVE)).toEqual({ isThere: false, isSealing: false, cloud: null })
+  // at the foot: not at once, and not at all if the chat is scrolled up again first
+  expect(watch(it, 200, false, -99, false)).toBe(false)
+  expect(watch(it, 203, true, -99, false)).toBe(false)
+  expect(watch(it, 210, false, -99, false)).toBe(false)
+  expect(watch(it, 216, false, -99, false)).toBe(true)
+  expect(look(it, 216)).toEqual({ isThere: false, isSealing: false, cloud: 0 })
+  expect(look(it, 218).isThere).toBe(true)
+  // a key brings them back though the chat is still up, and after a long silence they leave again
+  watch(it, 300, true, -99, false)
+  expect(watch(it, 320, true, 320, false)).toBe(true)
+  expect(watch(it, 320 + HUSH - 1, true, 320, false)).toBe(false)
+  expect(watch(it, 320 + HUSH, true, 320, false)).toBe(true)
+  // a prompt sent just before the scrolling up does not hold them
+  watch(it, 450, false, -99, false)
+  watch(it, 456, false, -99, false)
+  expect(watch(it, 460, true, 455, false)).toBe(true)
+  // where nothing moves there is no smoke
+  watch(it, 500, false, -99, true)
+  expect(look(it, 500)).toEqual({ isThere: true, isSealing: false, cloud: null })
+})
+
+test('while the chat is read they are gone; a key or the foot of the chat brings them back', async ($, on) => {
+  const clock = mock.clock(on, { now: NOON })
+  mock.env(on, { WT_SESSION: '1' })
+  mock.store(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'dojo' } }))
+  on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: e.text.length + e.inputText.length }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(WIDE)
+  await ui.resize(FIELD)
+  await clock.advance(1500)
+  await ui.advance(110 * 100)
+  const drawn = async () => textOf(await ui.drawn({ in: 'stage' })).trim()
+  const read = (isScrolledBack: boolean) => ui.redraw({ ...WIDE.props, view: { isScrolledBack } })
+  const there = await drawn()
+  expect(there).not.toBe('')
+  await read(true)
+  await ui.advance(110)
+  expect(await drawn()).not.toBe('') // the seal
+  await ui.advance(110 * 20)
+  expect(await drawn()).toBe('')
+  // lines pass under the sheet, and nobody comes out to stand on them
+  await ui.setBeneath([{ x: 0, y: 2, columns: 38, rows: 3, kind: 'conversation' }])
+  await ui.advance(110 * 20)
+  expect(await drawn()).toBe('')
+  // a key: they are back, the lines beneath or not
+  await ui.setBeneath([{ x: 0, y: 0, columns: 38, rows: 8, kind: 'conversation' }])
+  const prompt = $.prompt as unknown as { edit: (e: object) => Promise<unknown> }
+  await prompt.edit({ text: '', cursor: 0, start: 0, end: 0, inputText: 'a' })
+  await ui.advance(110 * 20)
+  expect(await drawn()).not.toBe('')
+  await ui.advance(110 * (HUSH + 20))
+  expect(await drawn()).toBe('')
+  // down at the foot again
+  await ui.setBeneath([])
+  await read(false)
+  await ui.advance(110 * 30)
+  expect(await drawn()).not.toBe('')
 })
