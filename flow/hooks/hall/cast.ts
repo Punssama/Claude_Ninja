@@ -292,7 +292,7 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
       known.claude = news.claude
       master.until = step + PONDER
     }
-    // a war begins, has its task, or is over: whoever sees it happen sees it from the general
+    // a war begins, has a task, is done with it, or is over: whoever sees it happen sees it from the general
     if (known.war !== stage) {
       const isWatched = on.isWarShown && !isFresh && !on.isCalm
       const isThere = master.hiddenTo <= step && on.carried?.id !== master.id
@@ -301,7 +301,8 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
       // a war that was called off before it began is no victory
       const isTold = stage !== null || known.war === 'fighting'
       if (isWatched && isThere && isIdle && isTold) {
-        stepOut(on, show, master, stage === null ? 'cheer' : 'muster')
+        // a task that is done is a victory, whether the war goes on or not
+        stepOut(on, show, master, known.war === 'fighting' ? 'cheer' : 'muster')
       }
       known.war = stage
     }

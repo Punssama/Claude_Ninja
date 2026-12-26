@@ -1,6 +1,7 @@
-// `/dojo war`: for one task Claude in this window is a general, who splits the work among soldiers,
-// its subagents, has a reviewer look it over, and alone reports. The person picks a plan and the
-// number at a table first. The limits are kept here, whatever the general takes from its orders.
+// `/dojo war`: Claude in this window is a general, who splits each task among soldiers, its
+// subagents, has a reviewer look it over, and alone reports. The person picks a plan and the number
+// at a table first. When a task is done the war is idle and waits for the next one: only the person
+// ends it. The limits are kept here, whatever the general takes from its orders.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
@@ -78,6 +79,7 @@ let copies: { from: string; paths: string[] } = { from: '', paths: [] }
 let status = 'idle'
 let ending = 'answer' // how the general's last turn ended
 let isTurnOn = false // whether the general is in one
+let hasSent = false // whether anybody was sent out for the task that is on
 let looking: Timer | undefined
 
 const isOn = (now: Campaign | null): now is Campaign => now?.stage === 'fighting'
@@ -160,7 +162,8 @@ function tellWar($: EngineInterface, now: Campaign | null): void {
     mode !== 'advanced' ? CALLED[mode] : general.model === '' ? '' : `${spelled(general)} leads`
   $.ui.status(
     now.stage === 'armed'
-      ? '戦 War · write the task · /dojo war changes or ends it'
+      ? `戦 War · ${now.isIdle ? 'idle · write the next task' : 'write the task'}`
+        + ' · /dojo war changes or ends it'
       : `戦 War${by === '' ? '' : ` · ${by}`} · `
         + `${out[SOLDIER].size}/${count} ${named(soldier.model)} `
         + `out${out[REVIEWER].size > 0 ? ' · Metsuke at work' : ''}${aids}`,
@@ -251,16 +254,14 @@ async function forget($: EngineInterface): Promise<void> {
   await disband()
 }
 
-async function standDown($: EngineInterface, words: string): Promise<void> {
-  if ((await theWar($)) === null) return
-  await forget($) // before the copies are tidied up, which may take a while
+/** Takes away the copies the soldiers worked in, once nobody is in there. */
+async function tidyUp($: EngineInterface): Promise<void> {
   const { from, paths } = copies
   copies = { from: '', paths: [] }
   if (paths.length > 0)
     await $.process
       .run(['sh', '-c', TIDY, 'sh', from, ...paths], { timeoutMs: 30_000 })
       .catch(() => {})
-  $.ui.toast(words)
 }
 
 async function callOff($: EngineInterface): Promise<string> {
@@ -276,7 +277,9 @@ async function callOff($: EngineInterface): Promise<string> {
   ]
     .filter(Boolean)
     .join(' ')
-  await standDown($, words)
+  await forget($) // before the copies are tidied up, which may take a while
+  await tidyUp($)
+  $.ui.toast(words)
   return words
 }
 
@@ -315,6 +318,27 @@ export async function openWar(
   }))
   const { isPlaced } = await $.ui.open(PAGE)
   return isPlaced ? {} : say('The war council needs a window to open in.')
+}
+
+/**
+ * Another talk begins in this window, and what was known of the war goes with the old one: only this
+ * tells of it. Gives what takes the war up in the new one, where the talk was only cleared.
+ */
+export async function leaveTalk(
+  $: EngineInterface,
+  reason: string,
+): Promise<(() => Promise<void>) | null> {
+  const now = reason === 'clear' || reason === 'resume' ? await theWar($) : null
+  if (now === null) return null
+  await forget($)
+  return reason === 'clear' ? () => takeUp($, now.plan) : null
+}
+/** The war goes on in a new talk, which knows nothing of the old one. */
+async function takeUp($: EngineInterface, plan: WarPlan): Promise<void> {
+  if ((await theWar($)) !== null) return
+  await equip($, plan)
+  await update($, campaign, () => ({ stage: 'armed' as const, plan, aids: [] }))
+  await tellStatus($)
 }
 
 async function march($: EngineInterface, plan: WarPlan): Promise<void> {
@@ -399,7 +423,7 @@ export async function rejoin($: EngineInterface): Promise<void> {
 }
 
 /**
- * The session is at something else. A war is over when all is quiet after the general's own
+ * The session is at something else. A task is done when all is quiet after the general's own
  * answer.
  */
 export function settled($: EngineInterface, now: string): void {
@@ -418,7 +442,17 @@ async function conclude($: EngineInterface): Promise<void> {
     out[SOLDIER].size + out[REVIEWER].size > 0
   )
     return
-  if (ending === 'answer') await standDown($, 'The war is over: the general is at rest.')
+  if (ending !== 'answer') return
+  // the troop goes home and the war stays: what the person writes next is its next task
+  await update($, campaign, was =>
+    isOn(was) && !isTurnOn // else the next task has just come
+      ? { stage: 'armed' as const, plan: was.plan, aids: [], isIdle: true }
+      : was,
+  )
+  if (isOn(await theWar($))) return
+  await tellStatus($)
+  if (hasSent) $.ui.toast('The task is done. The general waits for the next one.')
+  await tidyUp($)
 }
 /** The general's turn has ended, or an agent's. */
 export async function turnEnded(
@@ -534,6 +568,16 @@ async function reinforce($: EngineInterface, input: Record<string, unknown>): Pr
     + `not report to the person before it is in.`
 }
 
+/** A task is on. */
+async function engage($: EngineInterface): Promise<void> {
+  ending = 'begun'
+  hasSent = false
+  await update($, campaign, was =>
+    was === null ? null : { stage: 'fighting' as const, plan: was.plan, aids: was.aids },
+  )
+  await tellStatus($)
+}
+
 /** The next thing the person writes is the task: what goes beside it, where only Claude reads it. */
 export async function ordersFor(
   $: EngineInterface,
@@ -556,10 +600,8 @@ export async function ordersFor(
     return news === '' ? [] : [news]
   }
   if (now?.stage !== 'armed') return []
-  ending = 'begun'
-  await update($, campaign, was => (was === null ? null : { ...was, stage: 'fighting' as const }))
-  await tellStatus($)
-  return [generalOrders(now.plan)]
+  await engage($)
+  return [generalOrders(now.plan, now.isIdle)]
 }
 
 export function war(on: On): void {
@@ -606,16 +648,9 @@ export function war(on: On): void {
     })
   })
 
-  // Another talk begins in this window, and what was known of the war goes with the old one: only
-  // this tells of it.
-  on('session.end', async ($, e, next) => {
-    if ((e.reason === 'clear' || e.reason === 'resume') && (await theWar($)) !== null) await forget($)
-    return next(e)
-  })
-
   on('agent.spawn', async ($, e, next) => {
     const now = await theWar($)
-    if (!isOn(now) || e.parentAgentId !== undefined) return next(e)
+    if (now === null || e.parentAgentId !== undefined) return next(e)
     const fighters = forces(now.plan)
     const role =
       e.subagentType === `flow:${SOLDIER}`
@@ -623,6 +658,7 @@ export function war(on: On): void {
         : e.subagentType === `flow:${REVIEWER}`
           ? REVIEWER
           : null
+    if (role === null && !isOn(now)) return next(e) // idle, this is a window like any other
     if (role === null)
       return {
         deny:
@@ -642,6 +678,9 @@ export function war(on: On): void {
     }
     held[role] += 1
     try {
+      // sent without a word from the person, as when another window wrote to the general
+      if (!isOn(now)) await engage($)
+      hasSent = true
       const spawned = await next({
         ...e,
         model: fighters[role === SOLDIER ? 'soldier' : 'reviewer'].model,

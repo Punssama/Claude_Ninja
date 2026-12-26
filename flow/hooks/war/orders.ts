@@ -29,16 +29,24 @@ const reviewOrder = (reviewer: Force): string =>
       + `Tell it the task, what was changed and where. Have real faults mended and looked at `
       + `again, two rounds at most, and tell the person what is still open.`
 
-/** Read by Claude in the main session beside the task, for this one task. */
-export function generalOrders(plan: WarPlan): string {
+/**
+ * Read by Claude in the main session beside each task. All of it every time: the talk may have been
+ * cut short since, and the plan changed.
+ */
+export function generalOrders(plan: WarPlan, isNext = false): string {
   const { count, isApart } = plan
   const { soldier, reviewer } = forces(plan)
   return [
-    'The person set this task up with `/dojo war` of their mod `flow`: for this one '
-      + 'task you are the general. '
+    (isNext
+      ? 'The war the person began with `/dojo war` of their mod `flow` goes on, and this is its '
+        + 'next task: you are still the general. The soldiers of the tasks before have gone home, '
+        + 'so send new ones, and these orders take the place of the older ones. '
+      : 'The person set this task up with `/dojo war` of their mod `flow`: you are the general. ')
       + 'You split the work, hand it out, put the results together, and are the only one who '
         + 'reports to them.',
     '',
+    '- If this is only a question or a few words and there is nothing to do, answer it yourself '
+      + 'and send nobody.',
     `- Scout just enough to split the task into independent pieces, then hand each to a `
       + `soldier: the Agent tool with subagent_type "flow:${SOLDIER}" `
       + `(they run on ${runsOn(soldier)}). Send those that can work at the same time in one message.`,
@@ -54,7 +62,7 @@ export function generalOrders(plan: WarPlan): string {
       + `Claude process. It asks the person first; if they say no, manage with the soldiers. Never `
       + `start a claude process any other way.`,
     '- If you need a decision from the person, ask with the AskUserQuestion tool: ending your '
-      + 'turn ends the war.',
+      + 'turn ends the task.',
     '- Do not commit or push unless the person asked for it.',
     '- At the end report briefly, in the language of the person: what was done, what was '
       + 'checked and how it came out, and what is left or uncertain. Do not claim what a soldier '

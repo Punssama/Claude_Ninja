@@ -310,7 +310,7 @@ test('a war at rest is changed at its table, and the general hears of it', async
   const army = camp(on, { ...FIRST, mode: 'eco' })
   await sit($, 'return')
   // before the task is written: the same table, and no word but the orders
-  expect(await sit($, 'right', 'return')).toContain('waits for its task')
+  expect(await sit($, 'right', 'return')).toContain('waits for a task')
   expect(army.now()).toMatchObject({ stage: 'armed', plan: { mode: 'medium' } })
   await write($, 'Fix it')
   expect(army.beside.at(-1)?.join('')).toContain('(they run on sonnet, medium effort)')
@@ -368,11 +368,19 @@ test('the war is shown as it goes, and taken down however it ends', async ($, on
   // called off with two still out
   await command($, 'war off')
   expect([army.sights.at(-1), army.posts.at(-1)]).toEqual([null, null])
-  // the talk is cleared, and the war with it
+  // the talk is cleared, and what was shown of the war with it
   await march($)
   expect(army.sights.at(-1)).toMatchObject(armed)
   await $.session.end({ reason: 'clear', sessionId: 's' } as never)
   expect([army.sights.at(-1), army.posts.at(-1), army.stated.at(-1)]).toEqual([null, null, undefined])
+  // in the new talk it is there again, idle, and knows nothing of the old one
+  await army.clock.advance(1000)
+  expect(army.sights.at(-1)).toMatchObject(armed)
+  expect(army.now()).toMatchObject({ stage: 'armed', aids: [] })
+  // to go to another talk is to leave it
+  await $.session.end({ reason: 'resume', sessionId: 's' } as never)
+  await army.clock.advance(1000)
+  expect([army.now(), army.posts.at(-1)]).toEqual([null, null])
 })
 
 test('a retreat is asked for twice, and ends the war', async ($, on) => {
@@ -677,7 +685,7 @@ test('a war keeps its limits, asks before another Claude, ends with the report',
   await $.session.state({ status: 'busy' })
   await $.session.state({ status: 'idle' })
   await clock.advance(2500)
-  expect(told.join()).not.toContain('war is over')
+  expect(told.join()).not.toContain('task is done')
   await clock.advance(20_000) // that Claude is gone from the machine without a word
   expect(submitted.at(-1)).toContain('ended without a report')
   // a turn that was broken off does not end it either
@@ -685,15 +693,64 @@ test('a war keeps its limits, asks before another Claude, ends with the report',
   await $.session.state({ status: 'busy' })
   await $.session.state({ status: 'idle' })
   await clock.advance(2500)
-  expect(told.join()).not.toContain('war is over')
+  expect(told.join()).not.toContain('task is done')
   await over()
   await $.session.state({ status: 'busy' })
   await $.session.state({ status: 'idle' })
   await clock.advance(2500)
-  expect(told.join()).toContain('war is over')
-  expect(stated.at(-1)).toBeUndefined()
+  // the task is done, and the war stays: the troop is home and the general waits for the next task
+  expect(told.at(-1)).toBe('The task is done. The general waits for the next one.')
+  expect(stated.at(-1)).toContain('idle · write the next task')
   expect(ran.at(-1)?.slice(3)).toEqual(['sh', '/home/me/shop', '/w/copy'])
   expect(ran.at(-1)?.[2]).toContain('worktree remove')
-  expect((await send('general-purpose')).deny).toBeUndefined()
+  expect((await send('general-purpose')).deny).toBeUndefined() // a window like any other
+  expect((await command('war off')).text).toBe('The war is called off.')
+  expect(stated.at(-1)).toBeUndefined()
   expect((await command('war off')).text).toBe('There is no war.')
+})
+
+/** The general's turn ends with its answer, and all is quiet for a while. */
+async function rest($: Engine, army: ReturnType<typeof camp>) {
+  await $.turn.complete({ turnId: 't', reason: 'answer', durationMs: 5, answer: 'x' } as never)
+  await $.session.state({ status: 'busy' })
+  await $.session.state({ status: 'idle' })
+  await army.clock.advance(2500)
+}
+
+test('a war goes from task to task, and only the person ends it', async ($, on) => {
+  on('session.state', (_, e) => ({ status: e.status }))
+  const army = camp(on)
+  await march($)
+  await write($, 'Fix it')
+  expect(army.beside.at(-1)?.join('')).toContain('you are the general')
+  await send($, 'soldier')
+  await army.clock.advance(0)
+  await rest($, army)
+  expect(army.now()?.stage).toBe('fighting') // a soldier is still out
+  await $.turn.complete({ turnId: 'b', agentId: 'b1', reason: 'answer', durationMs: 5, answer: 'x' } as never)
+  await rest($, army)
+  expect(army.now()).toMatchObject({ stage: 'armed', isIdle: true })
+  expect(army.sights.at(-1)).toMatchObject({ stage: 'armed', out: 0 })
+  expect(army.posts.at(-1)).toMatchObject({ stage: 'armed' })
+  expect(army.toasts.at(-1)).toContain('task is done')
+
+  // idle, it is changed at its table; then the next prompt is the next task, with all its orders
+  expect(await sit($, 'right', 'return')).toContain('Retreat')
+  await write($, 'And now the docs')
+  expect(army.beside.at(-1)?.join('')).toContain('its next task')
+  expect(army.beside.at(-1)?.join('')).toContain('(they run on opus, xhigh effort)')
+  expect(army.now()).toMatchObject({ stage: 'fighting', plan: { mode: 'max' } })
+  // nobody was sent out for this one: it goes by without a word
+  const shown = army.toasts.length
+  await rest($, army)
+  expect(army.now()?.stage).toBe('armed')
+  expect(army.toasts.length).toBe(shown)
+
+  // woken by somebody else, the general is at a task as soon as it sends a soldier
+  await send($, 'soldier')
+  expect(army.now()?.stage).toBe('fighting')
+  await command($, 'war')
+  expect(army.toasts.at(-1)).toContain('at work') // and the table stays shut
+  await command($, 'war off')
+  expect(army.now()).toBe(null)
 })

@@ -1,5 +1,5 @@
 // The way into the dojo: /dojo opens it on a full page, and what is picked there is kept.
-import { atom, update } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Hall, Room } from '../types'
@@ -61,6 +61,14 @@ const DOCK_BELOW = 2 // docked, how the work goes and how to ask another window
 const CLOSING = /^(?:close|hide|off|quit|[dđ][oó]ng)\b/
 const OUTSIDE = /^(?:yard|garden|outdoor|s[aâ]n|v[uư][oờ]n|庭)/ // the hall, seen from the yard
 /** The rooms where the hall is alive. */
+/**
+ * Clearing the talk forgets which room was open, while the dojo still stands beside the prompt. Gives
+ * what opens it again in the new talk.
+ */
+export async function keepRoom($: EngineInterface): Promise<() => Promise<void>> {
+  const open = await read($, room)
+  return () => update($, room, () => open).then(() => {})
+}
 const isLive = (open: Room) => open === 'hall' || open === 'prompt'
 
 // The words on the picture are new in every drawing. One that stayed as it was would not be written again

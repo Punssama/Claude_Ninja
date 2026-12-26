@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.16.0 (`flow/.claude-plugin/plugin.json`). Đã thử với Claude Code 2.1.358 trên Linux + kitty.
+- **Phiên bản:** 0.17.0 (`flow/.claude-plugin/plugin.json`). Đã thử với Claude Code 2.1.358 trên Linux + kitty.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -86,7 +86,7 @@ flow/                     MOD
 | `/dojo dojo`, `/dojo yard` | Sảnh tập, sân ngoài trời |
 | `/dojo dock`, `/dojo close` | Ghép Dojo cạnh ô prompt, cất đi |
 | `/dojo companions`, `outfit`, `season`, `scrolls`, `settings` | Các phòng còn lại |
-| `/dojo war [nhiệm vụ]` | Mở bảng xuất trận; đang có trận mà tướng nghỉ thì mở để sửa hoặc rút quân |
+| `/dojo war [nhiệm vụ]` | Mở bảng xuất trận; đang có trận mà tướng nghỉ thì mở để sửa hoặc rút quân (Retreat, bấm hai lần) |
 | `/dojo war off` | Kết thúc trận, lúc nào cũng được |
 | `/plist` | Mọi session Claude Code trên máy: mở hoặc dừng |
 | `/tell <số> <lời nhắn>` | Nhắn cho Claude ở cửa sổ khác |
@@ -119,7 +119,7 @@ flow/                     MOD
 | Quản lý session | `/plist`, kéo ninja ra cửa |
 | Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài; bấm để nhảy tới |
 | War | Claude là tướng, chia việc cho lính (subagent), Metsuke duyệt, tướng báo cáo |
-| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số; hết trận thì về như cũ |
+| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số; tắt trận thì về như cũ |
 | Nhiều dojo | Mỗi trận một doanh trại chỉ có người của trận đó; các cửa sổ khác ở Dojo chung. Có từ hai dojo thì hiện tab |
 | Lặt vặt | Theme Samurai, thời tiết, chữ chờ, vạch đỏ ở prompt, tiêu đề khối code |
 
@@ -128,7 +128,8 @@ flow/                     MOD
 - **Vai:** General (session chính), Metsuke (duyệt, không sửa gì, có thể tắt), Soldiers (số tối đa cùng lúc).
 - **Plan:** 忍 Shinobi (`eco`), 侍 Samurai (`medium`), 鬼 Oni (`max`) chọn sẵn model và effort; Advanced (`advanced`) tự chỉnh từng vai. Trong ngoặc là id được lưu, đừng đổi.
 - **Ground:** chung một thư mục (mặc định) hoặc mỗi lính một git worktree.
-- Một trận là một nhiệm vụ: tướng báo cáo xong thì trận tự tắt.
+- Trận chỉ tắt khi người dùng gõ `/dojo war off` hoặc bấm Retreat rồi Sure. Tướng báo cáo xong thì trận về trạng thái nghỉ (`stage: 'armed'`, `isIdle`): lính về, giáp và doanh trại vẫn còn, prompt kế tiếp là nhiệm vụ kế tiếp và mang lại đủ mệnh lệnh.
+- `/clear` không tắt trận: đoạn chat mới có lại trận đó, đang nghỉ (`leaveTalk` trong `war.tsx`). `/resume` sang đoạn chat khác thì trận tắt.
 - Chỉ sửa được trận khi đang nghỉ: chưa giao nhiệm vụ, hoặc tướng đã dừng.
 - Muốn gọi thêm tiến trình Claude, tướng phải hỏi người dùng trước.
 
@@ -136,7 +137,7 @@ Giao diện khi có war đi từ một chỗ, `tellStatus` trong `war.tsx`, ch�
 
 - `warSight` (`$.state`): cho dashboard của cửa sổ này.
 - `news.war`: cho Dojo của cửa sổ này.
-- `at-war/<session>` (`$.store`, dùng chung mọi cửa sổ): cho Dojo ở cửa sổ khác và lệnh `dojo`. Xóa khi hết trận; cửa sổ bị tắt ngang thì cửa sổ mở sau dọn giúp. Không đoán war từ file subagent nữa.
+- `at-war/<session>` (`$.store`, dùng chung mọi cửa sổ): cho Dojo ở cửa sổ khác và lệnh `dojo`. Xóa khi tắt trận; cửa sổ bị tắt ngang thì cửa sổ mở sau dọn giúp. Không đoán war từ file subagent nữa.
 
 Xem dojo nào (`venueFor` trong `hall/venues.ts`): cái được chọn bằng tay, rồi trận của chính cửa sổ, rồi Dojo chung. Trận của cửa sổ này bắt đầu hay kết thúc, hoặc gõ lại `/dojo`, thì bỏ lựa chọn bằng tay. Tắt War look thì chỉ còn một Dojo chung như thời bình. Tiến trình Claude do tướng gọi thêm vẫn ở Dojo chung.
 
@@ -165,10 +166,11 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 
 ## Giới hạn của Claude Code đã gặp (2.1.358)
 
-- `prompt.submit`, `session.start`, `ui.close` chỉ móc được một lần khi không có matcher: gom vào `register.tsx`.
+- `prompt.submit`, `session.start`, `session.end`, `ui.close` chỉ móc được một lần khi không có matcher: gom vào `register.tsx`.
 - `session.state` báo `busy` cả khi một lệnh `/` đang chạy: muốn biết Claude có đang làm thì dùng `turn.start` và `turn.complete`.
 - Chữ một lệnh trả về giữa lượt chỉ hiện khi hết lượt; toast hiện ngay (nhưng bị trang toàn màn hình che).
 - Loại subagent đăng ký giữa lượt chỉ gọi được từ lượt sau.
+- `/clear` xóa `$.state` nhưng giữ biến của module: thứ cần giữ thì đọc ở `session.end` rồi ghi lại sau đó (`register.tsx`).
 - Sau khi nạp lại, biến của module mất, `$.state` còn (có thể do bản cũ ghi): đọc cẩn thận.
 - Client đang mở được gọi một lần với props cũ sau khi nạp lại; đổi hình dạng props thì đổi `key`.
 - StatusLine chỉ chứa Box, Text, Link, không có Client.

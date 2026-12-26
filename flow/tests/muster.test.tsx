@@ -124,6 +124,13 @@ test('the general musters as a war begins, and cheers when it is over', () => {
   news.used = 3
   turned('done', 9, news)
   expect(pass(40).has('cheer')).toBe(false)
+  // a task that is done is one, though the war goes on
+  arm(news, parts)
+  const idle = pass(2)
+  expect([idle.has('cheer'), idle.has('muster')]).toEqual([true, false])
+  pass(60)
+  arm(news, parts, 'fighting')
+  pass(60)
   news.war = null
   expect(pass(2).has('cheer')).toBe(true)
 })

@@ -53,13 +53,15 @@ export type WarPlan = {
 }
 /** Another Claude process called by the general, by the job Claude Code knows it as. */
 export type Aid = { job: string; name: string }
-/** A war: ready for its task, or under way. */
+/** A war: ready for a task, its first or its next, or at one. */
 export type Campaign = {
   stage: 'armed' | 'fighting'
   plan: WarPlan
   aids: Aid[]
   /** The plan as the general last heard it, where it was changed since. */
   told?: WarPlan
+  /** Whether a task was done already, and it waits for the next. */
+  isIdle?: boolean
 }
 /** What somebody in the dojo is in a war. */
 export type WarPart = 'general' | 'soldier' | 'metsuke'

@@ -97,9 +97,9 @@ export function council({
   write(on, 1, 0, '軍議', { color: C.torii, bold: true })
   const motto =
     stage === null
-      ? 'one task, one general, many hands'
+      ? 'one general, many hands, task after task'
       : stage === 'armed'
-        ? 'the troop stands ready and waits for its task'
+        ? 'the troop stands ready and waits for a task'
         : 'the general rests: changes count from your next prompt'
   write(on, 6, 0, motto, { color: C.faint })
   // each only where all that stands above it, and the march below, still fit

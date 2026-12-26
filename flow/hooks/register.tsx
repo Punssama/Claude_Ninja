@@ -8,10 +8,10 @@ import type { Stats } from './stats'
 import { standing } from './rank'
 import { dashboard, drawnFor, rowsOf } from './dashboard'
 import { fold } from './fold'
-import { gate } from './gate'
+import { gate, keepRoom } from './gate'
 import { plist } from './plist'
 import { tell } from './tell'
-import { ordersFor, war, warNow } from './war'
+import { leaveTalk, ordersFor, war, warNow } from './war'
 import { fresh, live } from './live'
 import { coveredNow, pulseNow } from './pulse'
 import { looks } from './choices'
@@ -67,6 +67,8 @@ async function redraw($: EngineInterface, width: number): Promise<string | null>
     return null
   }
 }
+
+const ANEW_MS = 600 // until the talk that follows a cleared one is there
 
 export const register: Register = on => {
   tell(on)
@@ -248,6 +250,20 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Placeholder' }, async ($, e, next) =>
     has(await looks($), 'hints') ? next({ ...e, props: { ...e.props, text: example(e.props.sessionId, e.props.file) } }) : next(e))
+
+  // `/clear` and `/resume`: what is kept for the talk goes with it, and some of it is wanted on
+  on('session.end', async ($, e, next) => {
+    const again = [
+      e.reason === 'clear' ? await keepRoom($).catch(() => null) : null,
+      await leaveTalk($, e.reason).catch(() => null),
+    ]
+    const ended = await next(e)
+    if (again.some(takeUp => takeUp !== null))
+      $.clock.after(ANEW_MS, () => {
+        for (const takeUp of again) takeUp?.().catch(() => {})
+      })
+    return ended
+  })
 
   // A quiet word for a new rank, the first prompt of a day in a streak, and a few round numbers.
   on('prompt.submit', async ($, e, next) => {
