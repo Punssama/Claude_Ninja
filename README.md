@@ -191,9 +191,6 @@ Cửa sổ xuất quân rời Dojo chung sang doanh trại riêng: mở `/dojo` 
 - Có từ hai dojo trở lên thì hiện thanh tab: `道 Shared` là Dojo chung, mỗi `戦` là một trận. Bấm vào tab để chuyển; tab có dấu `?` là ở đó đang có người cần bạn.
 - Gõ `/dojo` lại lúc nào cũng về trận của cửa sổ đang đứng.
 - Lệnh `dojo` ở terminal, nếu có trận đang chạy, mở màn hình chọn trước:
-
-![Lệnh dojo hỏi muốn xem dojo nào](docs/screenshots/choose.png)
-
 ![Chọn doanh trại của trận đang chạy, rồi Tab qua lại giữa nó và Dojo chung](docs/screenshots/war-tabs.gif)
 
 ## `/plist`: mọi session trên máy
