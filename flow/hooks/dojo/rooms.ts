@@ -250,7 +250,7 @@ const SWITCHES: readonly { id: Feature | 'talk' | 'motion' | 'theme'; name: stri
   { id: 'hints', name: 'Example prompts', note: 'themed hints' },
   { id: 'edge', name: 'Prompt edge', note: 'red bar on yours' },
   { id: 'code', name: 'Code headers', note: 'language on top' },
-  { id: 'war', name: 'War look', note: 'dojo, dashboard' },
+  { id: 'war', name: 'War look', note: 'camp, dashboard' },
   { id: 'theme', name: 'Samurai colors', note: 'opens /theme' },
 ]
 const isSwitchedOn = (id: (typeof SWITCHES)[number]['id'], { choices, isThemed }: Sight): boolean =>

@@ -100,7 +100,7 @@ function names(on: Cast, show: Show, clans: readonly Clan[], now: number): Name[
   const wide = cell.width / scale.x, high = cell.height / scale.y
   const size = sizeFor(cell.height), line = 11 * size, across = columns * cell.width, down = rows * cell.height
   const room = Math.floor(across / size) // of the letters' own pixels, across the window
-  const many = clans.length > 1
+  const many = clans.length > 1 || on.isNamed
   const clanOf = new Map(clans.map(c => [c.id, c]))
   const told = (p: Person) => {
     const clan = clanOf.get(p.clan)
@@ -183,9 +183,17 @@ function wayOut(on: Cast, show: Show): Tag[] {
   return [words]
 }
 
+/** How it goes in a dojo, without looking in: what the line under it says, and what was done last. */
+export function gist(clans: readonly Clan[]):
+Pick<Hall, 'war'> & ReturnType<typeof all> & { last: string } {
+  const war = forceOf(clans)
+  const deed = clans.flatMap(c => c.news.deeds).sort((a, b) => b.serial - a.serial)[0]
+  return { ...all(clans), ...(war ? { war } : {}), last: deed === undefined ? '' : said(deed) }
+}
+
 export function words(on: Cast, show: Show, clans: readonly Clan[], now: number, pointed: string | null = null): Hall {
   const { size: { rows, cell }, plan } = show
-  const many = clans.length > 1
+  const many = clans.length > 1 || on.isNamed
   const clanOf = new Map(clans.map(c => [c.id, c]))
   const told = (p: Person) => {
     const clan = clanOf.get(p.clan)

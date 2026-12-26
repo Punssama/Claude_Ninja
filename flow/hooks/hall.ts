@@ -3,12 +3,12 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Timer } from 'claude-code'
 
-import type { Hall, PetName } from '../types'
+import type { Hall, PetName, Tab } from '../types'
 import { picks } from './choices'
 import { has } from './taste'
 import { doorOf, nextArea } from './hall/areas'
 import {
-  advance, calm, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
+  advance, anew, calm, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
 } from './hall/cast'
 import type { Cast } from './hall/cast'
 import { atWar } from './hall/clans'
@@ -20,6 +20,8 @@ import { clansNow } from './hall/guests'
 import { plan } from './hall/room'
 import { build, isSamePlace, put, ROOM } from './hall/show'
 import type { Show, Size } from './hall/show'
+import { isNamed, SHARED, tabsOf, venueBeside, venueFor, venuesOf } from './hall/venues'
+import type { Venue } from './hall/venues'
 import { notice, tags, words } from './hall/words'
 import { yardPlan } from './hall/yard'
 import { outfitNow, seasonNow } from './today'
@@ -50,6 +52,9 @@ let isAway = false
 const ALONE: Clan = { id: 'own', number: 1, name: 'Claude', news, isOwn: true }
 let clans: readonly Clan[] = [ALONE]
 let isFollowing = false
+let wanted: string | null = null // the dojo picked by hand; else this window's war, or the shared one
+let at = SHARED // the dojo that is looked at
+let isAtWar = false // whether this window was at war at the last look
 let outfit: Parameters<typeof advance>[3] = 'shadow'
 let pets: readonly PetName[] = []
 let told = ''
@@ -60,9 +65,48 @@ let isBare = false // the terminal shows no pictures
 let light: Hour | null = null // chosen by hand, for the fun of it
 let pointed: string | null = null
 
+/**
+ * The dojo that is looked at. A war that begins in this window takes the look to it, and gives it
+ * back to the shared dojo at its end, wherever it was meanwhile.
+ */
+function here(): Venue {
+  if (isAtWar !== (news.war !== null)) { isAtWar = !isAtWar; wanted = null }
+  const all = venuesOf(clans, on.isWarShown), place = venueFor(all, wanted)
+  on.isNamed = isNamed(all, place.id)
+  if (place.id !== wanted) wanted = null // that war is over
+  if (place.id !== at) { at = place.id; view = 0; pointed = null; told = '' }
+  return place
+}
+/** The dojos to choose from; none where there is but one. */
+export function tabsNow(): Tab[] {
+  const { id } = here()
+  return tabsOf(venuesOf(clans, on.isWarShown), id)
+}
+/** Goes to look at another dojo: the one named, or the next. */
+export function showVenue($: EngineInterface, id?: string): void {
+  const all = venuesOf(clans, on.isWarShown), now = here().id, to = id ?? venueBeside(all, now)
+  if (to === now || !all.some(v => v.id === to)) return
+  wanted = to
+  here()
+  anew(on)
+  $.ui.invalidate('ui.render')
+}
+/** Back to the dojo that is this window's own to look at. */
+export function goHome(): void {
+  const was = at
+  wanted = null
+  if (here().id !== was) anew(on)
+}
+/** What the hall says now. */
+function say(shown: Show): Hall {
+  const tabs = tabsNow()
+  return { ...words(on, shown, here().clans, clock, pointed), ...(tabs.length > 0 ? { tabs } : {}) }
+}
+
 /** The hall for the pane: what is on its tiles now, and the words over it. `show` is null where the terminal shows no pictures. */
 export async function hallNow($: EngineInterface, columns: number, rows: number): Promise<{ show: Show | null; words: Hall | null }> {
-  let said = (await read($, hall)) ?? words(on, unseen, clans, 0)
+  const { clans: seen } = here()
+  let said = (await read($, hall)) ?? say(unseen)
   const cell = await read($, CELL)
   if (cell === undefined || isBare) { show = null; return { show, words: said } }
   isHidden = false
@@ -71,7 +115,7 @@ export async function hallNow($: EngineInterface, columns: number, rows: number)
   const size: Size = { columns, rows, cell }, hour = light ?? hourOf(new Date(await $.clock.now()).getHours())
   const picked = await picks($)
   const season = picked === null || picked.season === 'auto' || picked.season === 'off' ? await seasonNow($) : picked.season
-  const isWar = on.isWarShown && atWar(clans)
+  const isWar = on.isWarShown && atWar(seen)
   const fits = (s: Show) => isSamePlace(size, s) && s.hour === hour && s.season === season && s.isWar === isWar
   const isReshaped = show === null || !fits(show)
   if (isReshaped || show?.area !== view) {
@@ -87,7 +131,7 @@ export async function hallNow($: EngineInterface, columns: number, rows: number)
     put(show, scene(on, show), labelled(show))
   }
   // what was last said may be of the place just left
-  if (show !== null && said.area !== view) said = words(on, show, clans, clock, pointed)
+  if (show !== null && (said.area !== view || told === '')) said = say(show)
   return { show, words: said }
 }
 /** Goes to look at another place of the dojo: the one named, or the next. */
@@ -114,12 +158,13 @@ async function follow($: EngineInterface): Promise<void> {
   isFollowing = true
   try { clans = await clansNow($) } catch { clans = [ALONE] } finally { isFollowing = false }
   // the hall is dressed for a war, or that is taken down again
-  if (show !== null && show.isWar !== (on.isWarShown && atWar(clans))) $.ui.invalidate('ui.render')
+  const { clans: seen } = here()
+  if (show !== null && (show.area !== view || show.isWar !== (on.isWarShown && atWar(seen)))) $.ui.invalidate('ui.render')
 }
 
 async function tell($: EngineInterface): Promise<void> {
   clock = await $.clock.now()
-  const next = words(on, show ?? unseen, clans, clock, pointed), text = JSON.stringify(next)
+  const next = say(show ?? unseen), text = JSON.stringify(next)
   if (text === told) return
   await update($, hall, () => next)
   told = text
@@ -135,7 +180,7 @@ async function step($: EngineInterface): Promise<void> {
     if (beats % FOLLOW_EVERY === 1) follow($).catch(() => {})
     // where the person is in another window, half as many pictures go by, at the same pace
     if (isAway && beats % 2 === 0) return
-    for (let i = 0; i < (isAway ? 2 : 1); i++) advance(on, show ?? unseen, clans, outfit, pets)
+    for (let i = 0; i < (isAway ? 2 : 1); i++) advance(on, show ?? unseen, here().clans, outfit, pets)
     if (show !== null) {
       const changed = put(show, scene(on, show), labelled(show))
       const answers = await Promise.all(changed.map(({ key, png }) => $.ui.blit({ requestId: PANE, key, source: { png } })))
@@ -190,7 +235,7 @@ export function noteHall(text: string, isBad = false): void {
   outcome = { text, isBad, until: on.step + NOTICE_STEPS }
 }
 function labelled(shown: Show) {
-  const all = tags(on, shown, clans, clock, pointed)
+  const all = tags(on, shown, here().clans, clock, pointed)
   return on.step < outcome.until ? [...all, notice(shown, outcome.text, outcome.isBad)] : all
 }
 

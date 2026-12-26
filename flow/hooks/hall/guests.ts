@@ -5,6 +5,8 @@ import type { EngineInterface } from 'claude-code'
 import { gather, number, roll } from './clans'
 import type { Clan, Roll } from './clans'
 import { news } from './deeds'
+import type { WarNews } from './deeds'
+import { heeded, postOf } from './posts'
 import { askedIn } from '../procs'
 import { reportIn } from '../war/aid'
 import { sessionsIn, transcriptOf } from './watch'
@@ -81,10 +83,26 @@ export async function reportOf($: EngineInterface, job: string): Promise<{ isRun
   return { isRunning: true, isIdle: true, text }
 }
 
+let wars: ReadonlyMap<string, WarNews> = new Map()
+/** The wars of the open windows, as they tell of them. */
+async function warsNow($: EngineInterface, sessions: readonly Session[]):
+Promise<ReadonlyMap<string, WarNews>> {
+  try {
+    const posts = new Set(await $.store.keys()), found = new Map<string, WarNews>()
+    for (const { id } of sessions) {
+      const war = posts.has(postOf(id)) ? heeded(await $.store.get(postOf(id))) : null
+      if (war !== null) found.set(id, war)
+    }
+    wars = found
+  } catch { /* the store is being written: what was known holds until the next look */ }
+  return wars
+}
+
 /** Everybody in the hall, this window among them. */
 export async function clansNow($: EngineInterface): Promise<Clan[]> {
   const { files, config, own, sessions } = await around($)
-  const clans = await gather(kept, files, config, sessions, await $.clock.now(), { id: own, news }, FIRST)
+  const others = await warsNow($, sessions)
+  const clans = await gather(kept, files, config, sessions, await $.clock.now(), { id: own, news }, FIRST, others)
   // its own goes by one name all along, so that it does not leave and come again once it is told which it is
   return clans.map(clan => (clan.isOwn ? { ...clan, id: 'own' } : clan))
 }

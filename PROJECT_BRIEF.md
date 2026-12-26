@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.15.0 (`flow/.claude-plugin/plugin.json`). Đã thử với Claude Code 2.1.358 trên Linux + kitty.
+- **Phiên bản:** 0.16.0 (`flow/.claude-plugin/plugin.json`). Đã thử với Claude Code 2.1.358 trên Linux + kitty.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -48,6 +48,7 @@ flow/                     MOD
     dojo.tsx, dojo/       các phòng: thú, trang phục, mùa, thành tích, cài đặt; chữ của sảnh
     seat.ts, arrive.ts    Dojo đứng ở đâu (toàn trang, cạnh chat, trên prompt), `claude --dojo`
     touch.tsx             chuột trên tranh của sảnh
+    venues.tsx            thanh tab chuyển giữa các dojo (dojo/tabs.ts: cách xếp)
     hall.ts               sảnh tập khi có người xem: đồng hồ, ai đang ở đó
     hall/                 sảnh tập pixel art
       show.ts             cắt tranh thành ô, chỉ gửi ô nào đổi
@@ -58,6 +59,8 @@ flow/                     MOD
       friends.ts, things.ts   thú, đồ vật
       words.ts, font.ts   tên dưới chân, bảng trên tường, phông pixel
       clans.ts, guests.ts, watch.ts, deeds.ts   các cửa sổ khác, đọc từ file của chúng
+      venues.ts           có những dojo nào: một cái chung, mỗi trận war một doanh trại
+      posts.ts            cửa sổ báo trận của mình cho các cửa sổ khác qua $.store
       stop.ts, areas.ts, garden.ts, brush.ts, png.ts   dừng session, chỗ đứng, cảnh vườn, cọ vẽ, PNG
 
     war.tsx               /dojo war: xuất quân, giới hạn, kết thúc
@@ -69,7 +72,7 @@ flow/                     MOD
     plist.tsx, list.tsx, procs.ts   /plist
     tell.tsx              /tell
     alert.ts              gọi bạn khi session cần, và /go
-  viewer/                 lệnh `dojo` ngoài terminal, dùng lại hooks/hall
+  viewer/                 lệnh `dojo` ngoài terminal, dùng lại hooks/hall; choose.ts: màn hình chọn dojo
   tests/                  test, chạy bằng `claude plugin test flow`
 ```
 
@@ -94,12 +97,13 @@ flow/                     MOD
 | Lệnh | Tác dụng |
 | --- | --- |
 | `claude --dojo` | Mở Claude với Dojo ghép cạnh |
-| `dojo` | Sảnh tập ở cửa sổ riêng, gom mọi session (cần kitty hoặc Ghostty) |
+| `dojo` | Sảnh tập ở cửa sổ riêng, gom mọi session (cần kitty hoặc Ghostty). Có war thì chọn dojo trước |
 | `./install.sh`, `install.ps1` | Cài, cập nhật; `--uninstall` để gỡ |
 
 ### Phím
 
-- **Trong Dojo:** `1` đến `6` đổi tab, mũi tên hoặc `hjkl` để chọn, `Enter` chọn, `t` đổi ánh sáng, `y` ra sân, `Esc` đóng; giữ chuột kéo ninja ra cửa để dừng session đó.
+- **Trong Dojo:** `1` đến `6` đổi tab, mũi tên hoặc `hjkl` để chọn, `Enter` chọn, `t` đổi ánh sáng, `y` ra sân, `d` sang dojo khác, `Esc` đóng; giữ chuột kéo ninja ra cửa để dừng session đó.
+- **Lệnh `dojo`:** `Tab` hoặc `d` sang dojo khác, `m` về màn hình chọn, `t`, `y`, `q`. Màn hình chọn: mũi tên và `Enter`, số, hoặc bấm chuột.
 - **Bảng war:** mũi tên để chọn và đổi, `Enter` xuất trận hoặc áp dụng, `x` hai lần rút quân, `Esc` đóng.
 - **`/plist`:** `Enter` mở, `k` hai lần dừng, `r` đọc lại.
 
@@ -116,6 +120,7 @@ flow/                     MOD
 | Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài; bấm để nhảy tới |
 | War | Claude là tướng, chia việc cho lính (subagent), Metsuke duyệt, tướng báo cáo |
 | Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số; hết trận thì về như cũ |
+| Nhiều dojo | Mỗi trận một doanh trại chỉ có người của trận đó; các cửa sổ khác ở Dojo chung. Có từ hai dojo thì hiện tab |
 | Lặt vặt | Theme Samurai, thời tiết, chữ chờ, vạch đỏ ở prompt, tiêu đề khối code |
 
 ### War
@@ -127,7 +132,13 @@ flow/                     MOD
 - Chỉ sửa được trận khi đang nghỉ: chưa giao nhiệm vụ, hoặc tướng đã dừng.
 - Muốn gọi thêm tiến trình Claude, tướng phải hỏi người dùng trước.
 
-Giao diện khi có war đi từ một chỗ: `showWar` trong `war.tsx` ghi `warSight` (`$.state`, cho dashboard) và `news.war` (cho Dojo) mỗi khi trận đổi. War của cửa sổ khác thì `hall/watch.ts` suy ra từ loại subagent trong file của nó.
+Giao diện khi có war đi từ một chỗ, `tellStatus` trong `war.tsx`, chạy mỗi khi trận đổi:
+
+- `warSight` (`$.state`): cho dashboard của cửa sổ này.
+- `news.war`: cho Dojo của cửa sổ này.
+- `at-war/<session>` (`$.store`, dùng chung mọi cửa sổ): cho Dojo ở cửa sổ khác và lệnh `dojo`. Xóa khi hết trận; cửa sổ bị tắt ngang thì cửa sổ mở sau dọn giúp. Không đoán war từ file subagent nữa.
+
+Xem dojo nào (`venueFor` trong `hall/venues.ts`): cái được chọn bằng tay, rồi trận của chính cửa sổ, rồi Dojo chung. Trận của cửa sổ này bắt đầu hay kết thúc, hoặc gõ lại `/dojo`, thì bỏ lựa chọn bằng tay. Tắt War look thì chỉ còn một Dojo chung như thời bình. Tiến trình Claude do tướng gọi thêm vẫn ở Dojo chung.
 
 ### Công tắc (`/dojo settings`)
 

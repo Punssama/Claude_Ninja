@@ -12,8 +12,6 @@ import { ninja } from '../hooks/hall/ninja'
 import type { Look } from '../hooks/hall/ninja'
 import { build, isSamePlace } from '../hooks/hall/show'
 import type { Size } from '../hooks/hall/show'
-import { Watch } from '../hooks/hall/watch'
-import type { Files, Session } from '../hooks/hall/watch'
 import { words } from '../hooks/hall/words'
 import { standing } from '../hooks/dojo/hall'
 import { stateOf } from '../hooks/gate'
@@ -293,114 +291,12 @@ test('with several windows the general keeps the name of its own', () => {
   expect(scene(on, show).length > 0).toBe(true)
 })
 
-/** Another window, by the files it keeps: `look` reads them a second after the last time. */
-function followed() {
-  const line = (type: string, content: unknown, more = {}, row = {}) =>
-    `${JSON.stringify({ type, message: { content, ...more }, ...row })}\n`
-  const talk = '/c/projects/-w-shop/s.jsonl', dir = '/c/projects/-w-shop/s/subagents'
-  const kept: Record<string, string> = { [talk]: '' }
-  let now = Date.now(), status: Session['status'] = 'busy', since = now
-  const files: Files = {
-    list: async folder => Object.keys(kept)
-      .filter(path => path.startsWith(`${folder}/`)).map(path => path.slice(folder.length + 1)),
-    stat: async path => {
-      const text = kept[path]
-      return text === undefined ? null : { size: text.length, mtimeMs: now }
-    },
-    read: async (path, at, length) => (kept[path] ?? '').slice(at, at + length),
-  }
-  const news = quiet(), watch = new Watch(files, '/c', news, 1 << 20)
-  return {
-    news,
-    /** The person asks for something, or a soldier reports, which is a row of the talk too. */
-    ask: (kind = 'human') => {
-      kept[talk] += line('user', 'go on', {}, { origin: { kind }, timestamp: new Date(now).toISOString() })
-    },
-    send: (id: string, agentType: string) => {
-      kept[`${dir}/agent-${id}.meta.json`] = JSON.stringify({ description: id, agentType })
-      kept[`${dir}/agent-${id}.jsonl`] = line('user', 'go')
-    },
-    tell: (id: string) => { kept[`${dir}/agent-${id}.jsonl`] += line('user', 'one thing more') },
-    back: (id: string) => {
-      const said = [{ type: 'text', text: 'done' }]
-      kept[`${dir}/agent-${id}.jsonl`] += line('assistant', said, { stop_reason: 'end_turn' })
-    },
-    is: (next: Session['status']) => { status = next; since = now },
-    /** Nobody looks for a while. */
-    pass: (seconds: number) => { now += seconds * 1000 },
-    look: async () => {
-      now += 1000
-      await watch.read({
-        pid: 7, id: 's', cwd: '/w/shop', folder: 'shop', title: '', status, since,
-        began: 0, needs: '', isBackground: false, job: '', procStart: '',
-      }, now)
-      return news.war === null ? null : [...news.war.parts].map(([id, part]) => `${id} ${part}`)
-    },
-  }
-}
-
-test('the war of another window is seen by whom it sent out, until it rests', async () => {
-  const { news, ask, send, tell, back, is, look } = followed()
-  ask()
-  send('looker', 'Explore')
-  send('old', 'flow:soldier') // of an earlier war, and back long ago
-  back('old')
-  expect(await look()).toBe(null)
-  send('one', 'flow:soldier')
-  expect(await look()).toEqual(['one soldier'])
-  expect(news.war?.stage).toBe('fighting')
-  // between two soldiers it goes on, and a report is not a new task
-  back('one')
-  ask('task-notification')
-  for (let i = 0; i < 9; i++) expect(await look()).toEqual(['one soldier'])
-  expect([...news.helpers.keys()]).toEqual(['looker'])
-  send('eye', 'flow:metsuke')
-  expect(await look()).toEqual(['one soldier', 'eye metsuke'])
-  // something written while they are out does not end it
-  ask()
-  expect(await look()).toEqual(['one soldier', 'eye metsuke'])
-  // at rest for a moment, a general may still be woken by a report
-  back('eye')
-  is('idle')
-  expect(await look()).not.toBe(null)
-  for (let i = 0; i < 3; i++) await look()
-  expect(news.war).toBe(null)
-  // one that is spoken to again is out once more, and at war
-  is('busy')
-  tell('one')
-  expect(await look()).toEqual(['one soldier'])
-  // stopped, it says nothing of its end; the window that rests does
-  is('idle')
-  for (let i = 0; i < 4; i++) await look()
-  expect(news.war).toBe(null)
-  // the next one knows nothing of it
-  is('busy')
-  ask()
-  send('two', 'flow:soldier')
-  expect(await look()).toEqual(['two soldier'])
-})
-
-test('a war that ended while nobody looked is over at the first look', async () => {
-  // at another task since
-  const busy = followed()
-  busy.ask()
-  busy.send('one', 'flow:soldier')
-  expect(await busy.look()).toEqual(['one soldier'])
-  busy.back('one')
-  busy.is('idle')
-  busy.pass(600)
-  busy.is('busy')
-  busy.ask()
-  expect(await busy.look()).toBe(null)
-  // or at rest since
-  const still = followed()
-  still.ask()
-  still.send('one', 'flow:soldier')
-  await still.look()
-  still.back('one')
-  still.is('idle')
-  still.pass(600)
-  expect(await still.look()).toBe(null)
+test('who is left alone in the shared dojo still goes by its name', () => {
+  const { on, clans } = hall(60)
+  const said = () => words(on, show, clans, 0).labels.map(l => l.text)
+  expect(said()).toEqual([]) // alone, it needs none
+  on.isNamed = true // the others are at war elsewhere
+  expect(said()).toEqual(['1 Claude'])
 })
 
 test('the hall changes its look around those who are in it', () => {

@@ -161,6 +161,7 @@ const Dojo: ClientModule<Props, number> = (props, surface) => {
       if (made.room === 'hall') {
         if (key === 't') surface.post({ kind: 'light' })
         else if (key === 'y') surface.post({ kind: 'yard' })
+        else if (key === 'd' || key === 'tab') surface.post({ kind: 'venue' })
         else if (key === 'left' || key === 'h') enter('scrolls')
         else if (key === 'right' || key === 'l') enter('settings')
         return

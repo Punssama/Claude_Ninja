@@ -8,8 +8,8 @@ import { choose, picks, recall } from './choices'
 import { ASIDE, HINT, PLAIN_HINT, plates } from './dojo/hall'
 import { ROOMS } from './dojo/rooms'
 import {
-  calmHall, cancelHall, dragHall, dropHall, enterHall, hallNow, holdHall, keepHall, leaveHall, noteHall,
-  PANE as DOJO, pointHall, showArea, touchHall, turnLight,
+  calmHall, cancelHall, dragHall, dropHall, enterHall, goHome, hallNow, holdHall, keepHall, leaveHall,
+  noteHall, PANE as DOJO, pointHall, showArea, showVenue, tabsNow, touchHall, turnLight,
 } from './hall'
 import { nameOf } from './hall/clans'
 import { openNow } from './hall/guests'
@@ -159,6 +159,7 @@ export function gate(on: On): void {
     const to = asked ?? (isBusy || now === 'prompt' ? 'hall' : now)
     await update($, room, () => to)
     await arrived($)
+    goHome() // where a war is on here, that is what is seen first
     showArea($, isOut ? 1 : 0)
     if (isLive(to)) await enterHall($)
     const { isPlaced } = await $.ui.open(to === 'prompt' ? DOCK : PAGE)
@@ -197,7 +198,10 @@ export function gate(on: On): void {
     }
     drawings += 1
     // the dock is nothing but the hall and the line under it; the page has its doors above
-    const area = isDock ? { x: 0, y: 0, columns, rows: rows - DOCK_BELOW } : { x: 0, y: ABOVE, columns, rows: rows - ABOVE - BELOW }
+    const tabs = isLive(open) ? tabsNow() : [], over = tabs.length > 0 ? 1 : 0
+    const area = isDock
+      ? { x: 0, y: 0, columns, rows: rows - DOCK_BELOW }
+      : { x: 0, y: ABOVE + over, columns, rows: rows - ABOVE - over - BELOW }
     const { show: picture, words } = isLive(open) ? await hallNow($, area.columns, area.rows) : { show: null as Show | null, words: null }
     // The hall is a wall of small pictures with words on them. No client that draws by itself may lie over
     // it, for the region of one is wiped before each drawing: so the doors above and the line below are two
@@ -220,7 +224,17 @@ export function gate(on: On): void {
         <Client key="foot" module="./foot.tsx" props={{ columns, hall: stateOf(words), hint }} width={columns} height={BELOW} />
       </Box>
     ))
+    // where there is more than one dojo: docked in place of the hint, on the page over the hall
+    const ways = (top: number, hint: string) => (
+      <Box position="absolute" top={top} left={1} width={columns - 1} height={1}>
+        <Client
+          key="venues" module="./venues.tsx" props={{ columns: columns - 1, tabs, hint }}
+          width={columns - 1} height={1}
+        />
+      </Box>
+    )
     if (isDock) {
+      const below = (frame?.rows ?? area.rows) + BELOW
       return (
         <Box width={columns} height={rows} flexDirection="column">
           {hall ?? (
@@ -229,31 +243,40 @@ export function gate(on: On): void {
             </Box>
           )}
           {foot(frame?.rows ?? area.rows, '')}
-          <Box position="absolute" top={(frame?.rows ?? area.rows) + BELOW} left={1} width={columns - 1} height={1}>
+          {tabs.length > 0 ? ways(below, 'click: another dojo') : <Box
+            position="absolute" top={below} left={1} width={columns - 1} height={1}
+          >
             <Text wrap="truncate" color={C.faint}>{(words?.windows ?? 1) <= 1 ? '/dojo: every room · /dojo close: put the hall away' : has(choices, 'send') ? 'drag a ninja out of the door to stop it · /tell <n> <message>' : '/tell <number> <message> asks another window · or click its ninja'}</Text>
-          </Box>
+          </Box>}
         </Box>
       )
     }
     const claude = await claudeNow($)
+    // without a picture everything is drawn by one client, which nothing may lie on: the tabs go
+    // under it
+    const inside = picture === null ? rows - over : ABOVE
     const props = {
-      columns, rows, down: await dotsDown($), room: open, choices, now: await seasonNow($), outfit: await outfitNow($, choices), tally: await tallied($), hearts: await heartsNow($), claude,
+      columns, rows: picture === null ? inside : rows, down: await dotsDown($), room: open, choices, now: await seasonNow($), outfit: await outfitNow($, choices), tally: await tallied($), hearts: await heartsNow($), claude,
       hall: open === 'hall' && picture === null ? words : null, hasPicture: picture !== null,
       ...(open === 'settings' ? { isThemed: await isThemedNow($) } : {}),
     }
     return (
       <Box width={columns} height={rows}>
-        <Box position="absolute" top={0} left={0} width={columns} height={picture === null ? rows : ABOVE}>
-          <Client key="dojo" autoFocus module="./dojo.tsx" props={props} width={columns} height={picture === null ? rows : ABOVE} />
+        <Box position="absolute" top={0} left={0} width={columns} height={inside}>
+          <Client
+            key="dojo" autoFocus module="./dojo.tsx" props={props} width={columns} height={inside}
+          />
         </Box>
+        {tabs.length > 0 ? ways(picture === null ? inside : ABOVE, 'd: next dojo') : null}
         {hall}
         {picture === null ? null : foot(rows - BELOW, seat !== 'page' ? ASIDE : has(choices, 'send') ? HINT : PLAIN_HINT)}
       </Box>
     )
   })
 
-  on('ui.message', { element: ['dojo', 'touch', 'foot'] }, async ($, e, next) => {
+  on('ui.message', { element: ['dojo', 'touch', 'foot', 'venues'] }, async ($, e, next) => {
     const data = e.data as { kind: 'room'; room: Room } | { kind: 'choose'; change: Change }
+      | { kind: 'venue'; id?: string }
       | { kind: 'hand'; hand: Hand | null; on: string | null } | { kind: 'light' } | { kind: 'yard' } | { kind: 'watched' } | { kind: 'calm'; is: boolean }
     if (data.kind === 'room') {
       if (isLive(data.room)) await enterHall($); else leaveHall()
@@ -271,6 +294,7 @@ export function gate(on: On): void {
       await stir($, 3000)
     }
     else if (data.kind === 'hand') await (pointing = pointing.then(() => handled($, data.hand, data.on)).catch(() => {}))
+    else if (data.kind === 'venue') showVenue($, data.id)
     else if (data.kind === 'light') turnLight($)
     else if (data.kind === 'yard') showArea($)
     else if (data.kind === 'watched') note('watched')

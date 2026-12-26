@@ -164,7 +164,22 @@ const PANE = {
 function camp(on: On, stored?: unknown) {
   const clock = mock.clock(on, { now: NOON })
   mock.env(on, { HOME: '/home/me' })
-  mock.store(on, stored === undefined ? {} : { war: stored })
+  on('session.id', () => ({ value: 's' }) as never)
+  // what this window tells the others of its war, as it stands in the store they share
+  const posts: unknown[] = []
+  const store = new Map<string, unknown>(stored === undefined ? [] : [['war', stored]])
+  on('store.keys', () => ({ value: [...store.keys()] }))
+  on('store.get', (_, e) => ({ value: store.get(e.key) }) as never)
+  on('store.set', (_, e) => {
+    store.set(e.key, e.value)
+    if (e.key === 'at-war/s') posts.push(e.value)
+    return { value: undefined } as never
+  })
+  on('store.delete', (_, e) => {
+    store.delete(e.key)
+    if (e.key === 'at-war/s') posts.push(null)
+    return { value: undefined } as never
+  })
   // the war's place in the state is kept here, so that a test can leave one in it
   const place = { war: null as unknown, version: 0 }
   const keep = (war: unknown) => {
@@ -235,7 +250,7 @@ function camp(on: On, stored?: unknown) {
   })
   on('turn.start', (_, e) => ({ turnId: e.turnId }) as never)
   on('turn.complete', () => ({ text: '' }))
-  return { clock, left, now, known, sent, spawned, stated, beside, words, toasts, sights }
+  return { clock, left, now, known, sent, spawned, stated, beside, words, toasts, sights, posts }
 }
 
 /** One request of a model, made as `own` at `low`: what it went out as. */
@@ -346,14 +361,18 @@ test('the war is shown as it goes, and taken down however it ends', async ($, on
   await Promise.all([send($, 'soldier'), send($, 'soldier')])
   await army.clock.advance(0)
   expect(army.sights.at(-1)).toMatchObject({ stage: 'fighting', out: 2, isReviewed: false })
+  // and the other windows are told who is out, one word for each change
+  expect(army.posts[0]).toEqual({ stage: 'armed', parts: [] })
+  const parts = [['b1', 'soldier'], ['b2', 'soldier']]
+  expect(army.posts.at(-1)).toEqual({ stage: 'fighting', parts })
   // called off with two still out
   await command($, 'war off')
-  expect(army.sights.at(-1)).toBe(null)
+  expect([army.sights.at(-1), army.posts.at(-1)]).toEqual([null, null])
   // the talk is cleared, and the war with it
   await march($)
   expect(army.sights.at(-1)).toMatchObject(armed)
   await $.session.end({ reason: 'clear', sessionId: 's' } as never)
-  expect([army.sights.at(-1), army.stated.at(-1)]).toEqual([null, undefined])
+  expect([army.sights.at(-1), army.posts.at(-1), army.stated.at(-1)]).toEqual([null, null, undefined])
 })
 
 test('a retreat is asked for twice, and ends the war', async ($, on) => {

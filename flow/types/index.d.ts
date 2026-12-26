@@ -115,6 +115,15 @@ export type Pulse = { frame: number; time: number; isMoving: boolean }
 export type Room = 'companions' | 'outfit' | 'season' | 'scrolls' | 'hall' | 'prompt' | 'settings'
 
 export type Tone = 'gold' | 'blue' | 'violet' | 'green' | 'amber' | 'red' | 'faint'
+/** A dojo one can go to: the one that windows share, or the camp of one at war. */
+export type Tab = {
+  id: string
+  name: string
+  isWar: boolean
+  isHere: boolean
+  /** Whether somebody there waits for the person. */
+  isAsking: boolean
+}
 /** Who is out for a war, or for the wars of several windows. */
 export type Force = { isArmed: boolean; soldiers: number; metsuke: number }
 /** What the training hall says about who is in it. Places are in columns and rows of the hall. */
@@ -144,6 +153,8 @@ export type Hall = {
   outside: number
   /** Only there while a war is on and to be seen. */
   war?: Force
+  /** The dojos to choose from, where there is more than one. */
+  tabs?: Tab[]
 }
 
 declare module 'claude-code' {

@@ -87,7 +87,7 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | --- | --- |
 | `claude` | Claude Code như thường, có giao diện ninja |
 | `claude --dojo` | Mở Claude với Dojo ghép cạnh ô prompt. Kèm được các flag khác, ví dụ `claude --dojo --model opus` |
-| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Chỉ để xem, trừ khi bạn kéo một ninja ra cửa để dừng nó. Cần kitty hoặc Ghostty, không chạy trong tmux |
+| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Có trận war đang chạy thì hỏi bạn muốn xem dojo nào trước. Chỉ để xem, trừ khi bạn kéo một ninja ra cửa để dừng nó. Cần kitty hoặc Ghostty, không chạy trong tmux |
 
 ### Trong Claude Code
 
@@ -121,7 +121,9 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | Giữ chuột, kéo ninja ra cửa | Dừng session đó |
 | `Esc` | Về lại Claude |
 
-Lệnh `dojo` riêng: `q`/`Esc` thoát, `t` đổi ánh sáng, `y` ra sân, bấm vào ai đó để chào, kéo ra cửa để dừng.
+Khi có nhiều dojo (xem [`/dojo war`](#dojo-war-claude-làm-tướng)): `d` sang dojo kế tiếp, hoặc bấm vào tab của nó.
+
+Lệnh `dojo` riêng: `q`/`Esc` thoát, `Tab` hoặc `d` sang dojo kế tiếp, `m` về màn hình chọn, `t` đổi ánh sáng, `y` ra sân, bấm vào ai đó để chào, kéo ra cửa để dừng.
 
 ## Một Dojo cho mọi cửa sổ
 
@@ -182,6 +184,16 @@ Với một việc lớn, gõ `/dojo war` rồi chọn đội hình, sau đó vi
 - Muốn gọi thêm một tiến trình Claude khác, tướng phải hỏi bạn trước.
 - Trong trận, Dojo treo màn và cờ, ninja mặc giáp theo vai, dashboard có khung đỏ, huy hiệu quân số và mỗi lính một thanh kiếm bay. Hết trận thì mọi thứ về như cũ. Không thích thì tắt **War look** trong Settings.
 
+### Mỗi trận một doanh trại
+
+Cửa sổ xuất quân rời Dojo chung sang doanh trại riêng: mở `/dojo` hay ghép cạnh ô prompt ở đó chỉ thấy tướng và lính của chính trận ấy. Dojo chung vẫn ở cảnh thời bình với các cửa sổ còn lại. Hết trận thì ninja quay về, và bạn lại thấy mọi người.
+
+- Có từ hai dojo trở lên thì hiện thanh tab: `道 Shared` là Dojo chung, mỗi `戦` là một trận. Bấm vào tab để chuyển; tab có dấu `?` là ở đó đang có người cần bạn.
+- Gõ `/dojo` lại lúc nào cũng về trận của cửa sổ đang đứng.
+- Lệnh `dojo` ở terminal, nếu có trận đang chạy, mở màn hình chọn trước:
+
+![Lệnh dojo hỏi muốn xem dojo nào](docs/screenshots/choose.png)
+
 ## `/plist`: mọi session trên máy
 
 Giống `/resume` nhưng cho cả máy: mọi session đang chạy ở bất kỳ thư mục nào, có cửa sổ hay chạy nền, đang làm hay đang nghỉ, câu bạn hỏi gần nhất và RAM đang chiếm.
@@ -222,7 +234,7 @@ Phần mở và dừng session (cả kéo thả) mới thử trên Linux với k
 | Example prompts | Gợi ý mặc định trong ô nhập |
 | Prompt edge | Không có vạch đỏ |
 | Code headers | Khối code như gốc |
-| War look | Dojo và dashboard giữ như thường khi có trận |
+| War look | Dojo và dashboard giữ như thường khi có trận, và mọi cửa sổ ở chung một Dojo |
 | Samurai colors | Về theme `dark`. Bật lại thì mở `/theme`, chọn **Samurai** |
 
 Lệnh `/dojo` luôn còn, để bạn bật lại.

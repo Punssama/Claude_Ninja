@@ -1,15 +1,15 @@
 // The training hall on its own, filling a terminal: every Claude Code window that is open trains in the one
 // hall, and nothing of them is changed. Pictures go by the kitty graphics protocol, tile by tile as they change, and the
 // words on the board lie over them as characters.
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import { plates, standing } from '../hooks/dojo/hall'
 import type { Plate } from '../hooks/dojo/hall'
-import { widthOf } from '../hooks/dojo/page'
+import { spotAt, widthOf } from '../hooks/dojo/page'
+import type { Page, Way } from '../hooks/dojo/page'
+import { placed, tabAt } from '../hooks/dojo/tabs'
+import type { Placed } from '../hooks/dojo/tabs'
 import { doorOf, nextArea } from '../hooks/hall/areas'
 import {
-  advance, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
+  advance, anew, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
 } from '../hooks/hall/cast'
 import { atWar } from '../hooks/hall/clans'
 import type { Clan } from '../hooks/hall/clans'
@@ -17,11 +17,16 @@ import { hourOf } from '../hooks/hall/garden'
 import type { Hour } from '../hooks/hall/garden'
 import { build, isSamePlace, put } from '../hooks/hall/show'
 import type { Show } from '../hooks/hall/show'
+import { isNamed, SHARED, tabsOf, venueBeside, venueFor, venuesOf } from '../hooks/hall/venues'
+import type { Venue } from '../hooks/hall/venues'
 import { tags, words } from '../hooks/hall/words'
+import { filled } from '../hooks/mascot/field'
+import { runs } from '../hooks/mascot/sprite'
 import { SEASONS, seasonOf } from '../hooks/season'
 import { has, shaped } from '../hooks/taste'
 import type { Choices, Hall } from '../types'
-import { clans as open, CONFIG, end } from './feed'
+import { chooser } from './choose'
+import { clans as open, end, stored } from './feed'
 
 const STEP_MS = 125
 const FEED_MS = 500, CHOICES_MS = 3000
@@ -32,10 +37,12 @@ const HOURS: readonly (Hour | null)[] = [null, 'day', 'dusk', 'night', 'dawn']
 
 const { stdin, stdout } = process
 const HELP = `dojo: the training hall of the flow mod. Every open Claude Code window has its ninja in it, with a number
-and a color of its own; whoever it sends out wears the same.
+and a color of its own; whoever it sends out wears the same. A window that is at war (/dojo war)
+has a camp of its own: while there is one, you choose first which dojo to look at.
 
   q, Esc    leave       t  change the light       mouse  point to read more, click to say hello
   y         the yard, where those go who find no room indoors (or click the signpost)
+  Tab, d    the next dojo, where there is a war (or click its tab); m  choose anew
   drag      a window's ninja out through the sliding door, to stop its session (its talk is kept)
 
 Give Claude its work in another terminal, or start it with \`claude --dojo\`.`
@@ -103,17 +110,18 @@ function picture(tile: Tile, index: number): string {
 
 // ---- who is in it -------------------------------------------------------------------------------
 
-let clans: Clan[] = []
+let clans: Clan[] = [] // all that are open
+let wanted: string | null = null // the dojo that was chosen
+let place: Venue = { id: SHARED, clans: [] } // the one that is looked at
+let isChoosing = false
+let sheet: Page | null = null // the page to choose on, as it was last drawn
+let lines: string[] = []
+let focus: string | null = null
+let ways: Placed[] = [] // the tabs in the first line
 let choices: Choices = shaped(undefined)
 
 function chosen(): Choices {
-  try {
-    const dir = join(CONFIG, 'plugins', 'store')
-    const name = readdirSync(dir).find(n => /^flow_.*\.json$/.test(n))
-    return shaped(name === undefined ? undefined : (JSON.parse(readFileSync(join(dir, name), 'utf8')) as { choices?: unknown }).choices)
-  } catch {
-    return choices
-  }
+  return shaped(stored().choices)
 }
 
 // ---- the hall -----------------------------------------------------------------------------------
@@ -138,11 +146,25 @@ let timer: NodeJS.Timeout | undefined
 const season = () => (choices.season === 'auto' || choices.season === 'off' ? seasonOf(new Date().getMonth()) : choices.season)
 const outfit = () => (choices.outfit === 'auto' ? SEASONS[seasonOf(new Date().getMonth())].outfit : choices.outfit)
 
+const TITLE = ' 道場 Dojo '
 function header(columns: number): string {
+  const all = venuesOf(clans, on.isWarShown)
+  const from = widthOf(TITLE) + 1
+  ways = placed(tabsOf(all, place.id), columns - from - 1).map(tab => ({ ...tab, x: tab.x + from }))
+  if (ways.length > 0) {
+    let out = paint(TORII, TITLE, true), x = from - 1
+    for (const { x: to, columns: wide, text, color, backgroundColor, isBold } of ways) {
+      const behind = backgroundColor === undefined ? '' : back(backgroundColor)
+      out += ' '.repeat(to - x) + behind + paint(color, text, isBold)
+      x = to + wide
+    }
+    const hint = 'Tab next · m choose ', free = columns - x - widthOf(hint)
+    return free > 2 ? out + ' '.repeat(free) + paint(FAINT, hint) : out
+  }
   const working = clans.filter(c => c.news.claude === 'working').length
   const count = clans.length === 0 ? 'no Claude Code window yet: start `claude`, or `claude --dojo`'
     : `${clans.length} ${clans.length === 1 ? 'window' : 'windows'} · ${working} at work`
-  return paint(TORII, ' 道場 Dojo ', true) + paint(FAINT, fit(`  ${count}`, columns - 11))
+  return paint(TORII, TITLE, true) + paint(FAINT, fit(`  ${count}`, columns - 11))
 }
 
 function footer(words: Hall, columns: number): string {
@@ -151,6 +173,61 @@ function footer(words: Hall, columns: number): string {
   const told = Date.now() < notice.until ? notice.text : clans.length === 0 ? 'Nobody trains yet' : text
   const left = fit(` ${told}`, columns - widthOf(hint) - 1)
   return paint(color, left) + ' '.repeat(Math.max(1, columns - widthOf(left) - widthOf(hint))) + paint(FAINT, hint)
+}
+
+/** Goes to where the person wants to look, or to where there is still something to see. */
+function settle(): void {
+  on.isWarShown = has(choices, 'war')
+  const all = venuesOf(clans, on.isWarShown)
+  if (isChoosing && all.every(v => v.id === SHARED)) enter(null) // every war is over
+  const next = venueFor(all, wanted)
+  wanted = next.id // it stays there, whoever comes meanwhile
+  if (next.id !== place.id) { view = 0; pointed = null }
+  place = next
+  on.isNamed = isNamed(all, next.id)
+}
+/** Into this dojo, as somebody who has just come. */
+function enter(id: string | null): void {
+  const isOther = isChoosing || (id !== null && id !== place.id)
+  isChoosing = false
+  sheet = null
+  if (!isOther) return
+  wanted = id
+  release()
+  anew(on)
+  settle()
+  isDirty = true
+  soon()
+}
+/** The dojo after this one, or before it. */
+const beside = (by: 1 | -1) => venueBeside(venuesOf(clans, on.isWarShown), place.id, by)
+function chooseAnew(): void {
+  if (venuesOf(clans, on.isWarShown).every(v => v.id === SHARED)) return
+  isChoosing = isDirty = true
+  focus = place.id
+  held = null
+  soon()
+}
+
+/** The page to choose on: only the lines that have changed are written. */
+function choose(): void {
+  const { columns, rows } = stdout, all = venuesOf(clans, on.isWarShown)
+  if (!all.some(v => v.id === focus)) focus = all.find(v => v.id !== SHARED)?.id ?? SHARED
+  const now = Date.now(), tick = Math.floor(now / STEP_MS)
+  sheet = chooser(all, { columns, rows, focus, tick, now, outfit: outfit() })
+  let out = ''
+  if (isDirty) { out += '\x1b[2J'; lines = []; show = null }
+  isDirty = false
+  sheet.sheet.forEach((row, y) => {
+    const line = runs(filled(row)).map(({ text, color, backgroundColor, bold }) => {
+      const behind = backgroundColor === undefined ? '' : back(backgroundColor)
+      return behind + (color === undefined ? `${text}\x1b[0m` : paint(color, text, bold))
+    }).join('')
+    if (lines[y] === line) return
+    lines[y] = line
+    out += `${at(0, y)}\x1b[2K${line}`
+  })
+  if (out !== '') isBlocked = !stdout.write(`\x1b[?2026h${out}\x1b[?2026l`)
 }
 
 /** One step of the hall, and whatever of it looks different now. */
@@ -162,26 +239,27 @@ function frame(steps: number): void {
     show = null
     return
   }
+  if (isChoosing) { choose(); return }
   const hour = light ?? hourOf(new Date().getHours()), size = { columns, rows, cell }
-  on.isWarShown = has(choices, 'war')
-  const isWar = on.isWarShown && atWar(clans)
+  const seen = place.clans
+  const isWar = on.isWarShown && atWar(seen)
   let out = ''
   const isReshaped = show === null || show.hour !== hour || show.season !== season() || show.isWar !== isWar || JSON.stringify(show.region) !== JSON.stringify(size)
   if (isReshaped || isDirty || show?.area !== view) {
     const isMoved = !isSamePlace(size, show)
     show = build(size, hour, season(), view, isWar, show)
     if (isMoved) resettle(on, show)
-    put(show, scene(on, show), tags(on, show, clans, now, pointed))
+    put(show, scene(on, show), tags(on, show, seen, now, pointed))
     out += '\x1b[2J' // takes the old pictures and words with it
     out += show.tiles.map(picture).join('')
     shown = []
     head = foot = told = ''
     isDirty = false
   }
-  for (let i = 0; i < steps; i++) advance(on, show, clans, outfit(), choices.pets)
-  for (const tile of put(show, scene(on, show), tags(on, show, clans, now, pointed))) out += picture(tile, show.tiles.indexOf(tile))
+  for (let i = 0; i < steps; i++) advance(on, show, seen, outfit(), choices.pets)
+  for (const tile of put(show, scene(on, show), tags(on, show, seen, now, pointed))) out += picture(tile, show.tiles.indexOf(tile))
 
-  said = words(on, show, clans, now, pointed)
+  said = words(on, show, seen, now, pointed)
   const next = plates(said), text = JSON.stringify(next)
   if (text !== told) {
     const { left, top } = show
@@ -205,7 +283,8 @@ function tick(): void {
     open(now).then(found => { clans = found }, () => {}).finally(() => { isReading = false })
   }
   // a quiet hall, or one in a window that is not looked at, gets fewer pictures at the same pace
-  const isBusy = clans.some(c => c.news.claude === 'working' || c.news.helpers.size > 0)
+  settle()
+  const isBusy = place.clans.some(c => c.news.claude === 'working' || c.news.helpers.size > 0)
   const steps = isAway ? 4 : isBusy ? 1 : 2
   if (!isBlocked) frame(steps)
   timer = setTimeout(safely, steps * STEP_MS)
@@ -233,12 +312,20 @@ function walk(): void {
 
 function mouse(button: number, column: number, row: number, isDown: boolean): void {
   const isMove = (button & 32) !== 0
+  const isLeft = (button & (3 | 64 | 128)) === 0 // the wheel is no click
+  if (isChoosing) {
+    const id = sheet === null ? null : spotAt(sheet.spots, column, row)
+    if (id === null) return
+    if (isMove) { if (id !== focus) { focus = id; soon() } }
+    else if (isDown && isLeft) enter(id)
+    return
+  }
   if (show === null) return
   const x = column - (show.left ?? 0), y = row - TOP - (show.top ?? 0) // of the picture
   const px = ((x + 0.5) * show.size.cell.width) / show.scale.x
   const py = ((y + 0.5) * show.size.cell.height) / show.scale.y
   if (!isDown && !isMove) { release(); return }
-  if (isMove && held !== null && (button & 3) === 0) {
+  if (isMove && held !== null && isLeft) {
     if (on.carried === null) {
       if (column === held.column && row === held.row) return
       if (!has(choices, 'send')) { held = null; return }
@@ -248,13 +335,17 @@ function mouse(button: number, column: number, row: number, isDown: boolean): vo
     soon()
     return
   }
-  if (row === 0) return
+  if (row === 0) {
+    const id = isMove || !isDown || !isLeft ? null : tabAt(ways, column)
+    if (id !== null) enter(id)
+    return
+  }
   if (isMove) {
     const id = under(x, y)?.id ?? null
     if (id !== pointed) { pointed = id; soon() }
     return
   }
-  if (!isDown || (button & 3) !== 0) return
+  if (!isDown || !isLeft) return
   release() // one whose release was never heard
   const door = doorOf(on, show)
   if (px >= door.x - 2 && px < door.x + door.width + 2 && py >= door.y - 2 && py < door.y + door.height + 4) { walk(); return }
@@ -288,6 +379,21 @@ function release(): void {
   }, () => {})
 }
 
+const WAYS: Record<string, Way> = {
+  '\x1b[A': 'up', '\x1b[B': 'down', '\x1b[C': 'down', '\x1b[D': 'up', k: 'up', j: 'down',
+  '\t': 'down', '\x1b[Z': 'up',
+}
+/** A key on the page where one chooses. */
+function chosenBy(key: string): void {
+  const all = venuesOf(clans, on.isWarShown), way = WAYS[key]
+  if (key === '\r' || key === ' ') { enter(focus); return }
+  const nth = all[Number(key) - 1]
+  if (nth !== undefined) { enter(nth.id); return }
+  if (way === undefined) return
+  const next = all[all.findIndex(v => v.id === focus) + (way === 'up' ? -1 : 1)]
+  if (next !== undefined) { focus = next.id; soon() }
+}
+
 const INPUT = /\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[([IO])|\x1b\[6;(\d+);(\d+)t|\x1b_G[^\x1b]*\x1b\\|\x1b\[[\d;?<>]*[A-Za-z~]|\x1b.|[\s\S]/g
 
 function heard(data: Buffer): void {
@@ -297,6 +403,10 @@ function heard(data: Buffer): void {
     else if (focus !== undefined) { isAway = focus === 'O'; soon() }
     else if (high !== undefined) { if (Number(high) > 0 && Number(wide) > 0) { cell = { height: Number(high), width: Number(wide) }; isDirty = true; soon() } }
     else if (key === 'q' || key === '\x1b' || key === '\x03' || key === '\x04') leave()
+    else if (isChoosing) chosenBy(key)
+    else if (key === '\t' || key === 'd') enter(beside(1))
+    else if (key === '\x1b[Z') enter(beside(-1))
+    else if (key === 'm') chooseAnew()
     else if (key === 't') { light = HOURS[(HOURS.indexOf(light) + 1) % HOURS.length] ?? null; soon() }
     else if (key === 'y') walk()
   }
@@ -309,8 +419,11 @@ stdin.resume()
 if (!(await ask())) leave(1, process.env.TMUX ? 'dojo cannot draw inside tmux: run it in a kitty or Ghostty window of its own' : 'This terminal does not show pictures: dojo needs kitty, Ghostty or another with the kitty graphics protocol')
 stdout.write('\x1b[?1049h\x1b[?25l\x1b[?1003h\x1b[?1006h\x1b[?1004h')
 isEntered = true
+choices = chosen()
 clans = await open(Date.now()).catch(() => [])
-fedAt = Date.now()
+fedAt = chosenAt = Date.now()
+// where somebody is at war there is more than one dojo: which one is asked first
+isChoosing = has(choices, 'war') && atWar(clans)
 stdin.on('data', heard)
 stdout.on('drain', () => { isBlocked = false })
 // the cells may have another size after a change of font: they are asked for again

@@ -7,6 +7,7 @@ import type { EngineInterface, On, Timer } from 'claude-code'
 import type { Aid, Campaign, WarSight, WarTable, WarPlan } from '../types'
 import { news as doings } from './hall/deeds'
 import { openNow, reportOf } from './hall/guests'
+import { postOf, sessionOf, written } from './hall/posts'
 import { stir } from './pulse'
 import { dotsDown } from './terminal'
 import { jobIn, startsClaude, summoning } from './war/aid'
@@ -114,6 +115,38 @@ async function showWar($: EngineInterface, now: Campaign | null): Promise<void> 
   await stir($, SHOWN_MS)
 }
 
+let posting: Promise<void> = Promise.resolve()
+let posted = { session: '', text: '' }
+/**
+ * Tells the other windows, and the dojo in a terminal of its own, how the war stands. One after
+ * the other, each with what is true by then, so that no older word is the last.
+ */
+function tellOthers($: EngineInterface): Promise<void> {
+  posting = posting.then(async () => {
+    const now = await theWar($)
+    const session = await $.session.id()
+    const post = now === null ? null : written({ stage: now.stage, parts: roles })
+    const text = post === null ? '' : JSON.stringify(post)
+    if (posted.session === session && posted.text === text) return
+    // the talk may go on under another name: what was said under the old one is taken back
+    for (const id of new Set([posted.session, session])) {
+      if (id === '' || (post !== null && id === session)) continue
+      if ((await $.store.keys()).includes(postOf(id))) await $.store.delete(postOf(id))
+    }
+    if (post !== null) await $.store.set(postOf(session), post)
+    posted = { session, text }
+  }).catch(() => {})
+  return posting
+}
+/** Takes away what windows left there that were closed in mid-war. */
+async function sweep($: EngineInterface): Promise<void> {
+  const left = (await $.store.keys()).filter(key => sessionOf(key) !== null)
+  if (left.length === 0) return
+  const { sessions } = await openNow($)
+  for (const key of left)
+    if (!sessions.some(s => s.id === sessionOf(key))) await $.store.delete(key)
+}
+
 function tellWar($: EngineInterface, now: Campaign | null): void {
   if (now === null) {
     $.ui.status(undefined)
@@ -138,6 +171,7 @@ async function tellStatus($: EngineInterface): Promise<void> {
   const now = await theWar($)
   tellWar($, now)
   await showWar($, now).catch(() => {})
+  await tellOthers($)
 }
 
 /** Makes the troop known to Claude: from its next turn on it can be sent out. */
@@ -347,6 +381,7 @@ async function decide($: EngineInterface, kind: string, plan: WarPlan): Promise<
 /** After a reload what was made known is gone, while the war may go on. */
 export async function rejoin($: EngineInterface): Promise<void> {
   const now = await theWar($)
+  sweep($).catch(() => {})
   if (now === null) {
     await tellStatus($) // one that ended just as the reload came is not to be seen any more
     return

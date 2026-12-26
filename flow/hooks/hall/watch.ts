@@ -3,7 +3,7 @@
 // opened. How a file is read is handed in, for the mod and the dojo on its own do not read the same way.
 import { busyWith, isTest } from '../doing'
 import { began, ended, turned } from './deeds'
-import type { News } from './deeds'
+import type { News, WarNews } from './deeds'
 
 export type Files = {
   /** The names in a folder; none where there is no such folder. */
@@ -20,12 +20,6 @@ export type Session = { pid: number; id: string; cwd: string; folder: string; ti
 const SILENT = 15 * 60_000 // a helper that wrote nothing for so long is gone
 const MOST_AT_ONCE = 2 * 1024 * 1024
 const FIRST_HELPER = 128 * 1024
-/** The helpers that are only sent out in a war, by the names of their kinds. */
-const SENT: ReadonlyMap<string, 'soldier' | 'metsuke'> = new Map([
-  ['flow:soldier', 'soldier'], ['flow:metsuke', 'metsuke'],
-])
-// a war is over when nobody was at it for so long: a general at rest is woken once a soldier is back
-const QUIET = 3000
 
 /** The windows that have a file of their own, the oldest first. `isRunning` leaves out who ended without a word. */
 export async function sessionsIn(files: Files, config: string, isRunning: (pid: number) => Promise<boolean>): Promise<Session[]> {
@@ -97,7 +91,7 @@ class Tail {
 type Block = { type?: string; id?: string; name?: string; input?: Record<string, unknown>; tool_use_id?: string; is_error?: boolean }
 type Row = {
   type?: string; isSidechain?: boolean; isMeta?: boolean; timestamp?: string; message?: { content?: unknown; stop_reason?: string | null }
-  origin?: { kind?: string }; toolUseId?: string; name?: string; input?: Record<string, unknown>
+  toolUseId?: string; name?: string; input?: Record<string, unknown>
 }
 
 function parsed(line: string): Row | null {
@@ -115,10 +109,6 @@ export class Watch {
   private readonly rested = new Set<string>()
   private lastAt = 0
   private isFirst = true
-  /** Who was seen out for the war that is on. */
-  private parts = new Map<string, 'soldier' | 'metsuke'>()
-  /** Whether the person asked for something since the last look. */
-  private isAskedAnew = false
   private readonly files: Files
   private readonly config: string
   private readonly first: number
@@ -152,7 +142,6 @@ export class Watch {
     } else if (row.type === 'user') {
       const results = blocks.filter(b => b.type === 'tool_result')
       for (const { tool_use_id, is_error } of results) if (tool_use_id !== undefined) ended(tool_use_id, is_error !== true, this.news)
-      if (agent === null && row.origin?.kind === 'human') this.isAskedAnew = true
       // something new was asked: a new turn begins
       if (agent === null && results.length === 0 && row.isMeta !== true && row.isSidechain !== true) turned('working', Date.parse(row.timestamp ?? '') || Date.now(), this.news)
     }
@@ -175,30 +164,21 @@ export class Watch {
     news.needs = session.status === 'waiting' ? session.needs : null
     this.isFirst = false
     await this.readHelpers(file.replace(/\.jsonl$/, ''), now)
-    this.endWar(session, now)
   }
 
-  /**
-   * Another window's war is only known by whom it sent out. It is over once that window rests, for
-   * it is not at rest while an agent runs; and once the person has asked for something else, which
-   * may be all that is left to see for who did not look for a while. A war that goes on all the same
-   * is seen again with the next soldier.
-   */
-  private endWar({ status, since }: Session, now: number): void {
-    const { news, parts, isAskedAnew } = this
-    this.isAskedAnew = false
-    if (news.war === null) return
-    const isOut = [...parts.keys()].some(id => news.helpers.has(id))
-    const isResting = status === 'idle' && now - since >= QUIET
-    if (!isResting && (!isAskedAnew || isOut)) return
-    // one that was stopped leaves no word of its end, and would pass for a soldier of the next war
-    for (const id of parts.keys()) {
-      news.helpers.delete(id)
-      this.rested.add(id)
-      for (const deed of news.deeds) if (deed.agent === id && deed.state === 'on') deed.state = 'good'
+  /** How the war of this window stands, as the window itself tells it. */
+  heed(war: WarNews | null): void {
+    const { news } = this
+    if (war === null) {
+      // one that was stopped leaves no word of its end, and would stay in the dojo after the war
+      for (const id of news.war?.parts.keys() ?? []) {
+        if (!news.helpers.delete(id)) continue
+        this.rested.add(id)
+        for (const deed of news.deeds)
+          if (deed.agent === id && deed.state === 'on') deed.state = 'good'
+      }
     }
-    news.war = null
-    this.parts = new Map()
+    news.war = war
   }
 
   private async readHelpers(dir: string, now: number): Promise<void> {
@@ -231,11 +211,6 @@ export class Watch {
           if (isOver) { this.over.add(id); this.helpers.delete(id); this.rested.delete(id) }
         } else {
           this.news.helpers.set(id, meta.description ?? meta.agentType ?? 'helper')
-          const part = SENT.get(meta.agentType ?? '')
-          if (part !== undefined) {
-            this.parts.set(id, part)
-            this.news.war ??= { stage: 'fighting', parts: this.parts }
-          }
         }
       } catch { /* just made, or just gone */ }
     }

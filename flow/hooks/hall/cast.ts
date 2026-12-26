@@ -72,6 +72,8 @@ export type Cast = {
   isCalm: boolean
   /** Whether a war is to be seen here: the person can switch that off. */
   isWarShown: boolean
+  /** Whether the windows go by their names even where there is but one. */
+  isNamed: boolean
   random: () => number
   /** The window's ninja that the pointer holds, and whether it is held over the way out. */
   carried: { id: string; isOver: boolean } | null
@@ -89,7 +91,7 @@ const SPARE: readonly Kind[] = ['floor', 'circle', 'post', 'dummy', 'bamboo']
 /** Where the ninja stands at a place, from the middle of it. */
 const FEET: Partial<Record<ActName, readonly [number, number]>> = { cut: [-6, 0], read: [0, -5], stamp: [0, -5], tea: [-27, 0], target: [-6, 0] }
 
-export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, isWarShown: true, random, carried: null, sent: new Map() })
+export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, isWarShown: true, isNamed: false, random, carried: null, sent: new Map() })
 
 const born = (id: string, who: Person['who'], clan: Pick<Clan, 'id' | 'number'>, look: Look, name: string, step: number): Person => ({ id, who, clan: clan.id, number: clan.number, area: 0, look, name, x: 0, y: 0, at: null, act: 'stand', since: step, way: null, deed: null, next: null, once: null, hiddenTo: 0, isLeaving: false, until: 0 })
 const handsOf = (clan: string, agent: string) => `${clan}/${agent}`
@@ -200,6 +202,16 @@ function handOut(on: Cast, show: Show, clan: Clan, deed: Deed, look: Look): void
   const copy = idle ?? born(handsOf(clan.id, `copy ${deed.serial}`), 'copy', clan, { ...look, isShadow: true }, '', on.step)
   if (idle === undefined) { copy.x = person.x; copy.y = person.y; copy.area = areaFor(on.people, show.plans); on.people.push(copy) }
   take(on, show, copy, deed)
+}
+
+/** Another dojo is looked at: nobody of the last one is in it, and all that goes on there is new. */
+export function anew(on: Cast): void {
+  on.people = []
+  on.pets = []
+  on.smoke = []
+  on.of.clear()
+  on.carried = null
+  on.isFresh = true
 }
 
 /** The hall has another shape: everybody finds a place in it again, without a fuss. */

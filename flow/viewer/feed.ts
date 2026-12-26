@@ -1,12 +1,14 @@
 // What the dojo on its own is told about, from the files Claude Code keeps. Everything here only reads,
 // but for `end`, which stops the session of a ninja the person carried out of the door.
 import { spawn } from 'node:child_process'
-import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { gather, roll } from '../hooks/hall/clans'
 import type { Clan } from '../hooks/hall/clans'
+import type { WarNews } from '../hooks/hall/deeds'
+import { heeded, sessionOf } from '../hooks/hall/posts'
 import { stopping } from '../hooks/hall/stop'
 import { sessionsIn } from '../hooks/hall/watch'
 import type { Files } from '../hooks/hall/watch'
@@ -29,10 +31,38 @@ async function isRunning(pid: number): Promise<boolean> {
   try { process.kill(pid, 0); return true } catch (error) { return (error as { code?: string }).code === 'EPERM' }
 }
 
+type Store = Record<string, unknown>
+const stores = new Map<string, Store>()
+/** What the mod has stored. A file that is just being written is taken as it was before. */
+export function stored(): Store {
+  const dir = join(CONFIG, 'plugins', 'store')
+  let names: string[] = []
+  try {
+    names = readdirSync(dir).filter(name => /^flow_.*\.json$/.test(name))
+  } catch { /* nothing yet */ }
+  for (const name of names) {
+    try {
+      stores.set(name, JSON.parse(readFileSync(join(dir, name), 'utf8')) as Store)
+    } catch { /* as it was */ }
+  }
+  // it may have been installed in more than one way, and each keeps a file of its own
+  return Object.assign({}, ...names.map(name => stores.get(name) ?? {}).reverse()) as Store
+}
+/** The wars that windows tell of, by their sessions. */
+function wars(): Map<string, WarNews> {
+  const found = new Map<string, WarNews>()
+  for (const [key, value] of Object.entries(stored())) {
+    const session = sessionOf(key), war = session === null ? null : heeded(value)
+    if (session !== null && war !== null) found.set(session, war)
+  }
+  return found
+}
+
 const kept = roll()
 /** Every open window, each with its news read up to now. */
 export async function clans(now: number): Promise<Clan[]> {
-  return gather(kept, files, CONFIG, await sessionsIn(files, CONFIG, isRunning), now, null, FIRST)
+  const sessions = await sessionsIn(files, CONFIG, isRunning)
+  return gather(kept, files, CONFIG, sessions, now, null, FIRST, wars())
 }
 /** Ends the session of this id, and says whether that was done. */
 export async function end(id: string): Promise<boolean> {
