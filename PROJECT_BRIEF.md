@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.17.0 (`flow/.claude-plugin/plugin.json`). Đã thử với Claude Code 2.1.358 trên Linux + kitty.
+- **Phiên bản:** 0.17.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.17.0-windows.1 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -20,7 +20,11 @@ extras/
   samurai.json            theme màu
 scripts/settings.mjs      sửa settings.json, dùng chung cho hai script cài
 shell/                    hàm `dojo` và `claude --dojo` cho bash/zsh/PowerShell
-flow/                     MOD
+windows/                  phần dành cho Windows, không file nào của Linux đọc tới nó
+  README.md               cách nó hoạt động, cách sửa
+  port.mjs, base.json     ghép lên một bản chép của flow/, và kiểm tra còn khớp không
+  flow/                   chỉ những file mới hoặc khác flow/ (easel.ts, windows.ts, ink.tsx, hall/sixel.ts, ...)
+flow/                     MOD (Linux, macOS)
   .claude-plugin/plugin.json   tên, phiên bản
   types/index.d.ts        mọi kiểu dữ liệu và mọi giá trị trong $.state
   hooks/
@@ -97,7 +101,7 @@ flow/                     MOD
 | Lệnh | Tác dụng |
 | --- | --- |
 | `claude --dojo` | Mở Claude với Dojo ghép cạnh |
-| `dojo` | Sảnh tập ở cửa sổ riêng, gom mọi session (cần kitty hoặc Ghostty). Có war thì chọn dojo trước |
+| `dojo` | Sảnh tập ở cửa sổ riêng, gom mọi session (cần kitty, Ghostty, hoặc terminal có sixel như Windows Terminal). Có war thì chọn dojo trước |
 | `./install.sh`, `install.ps1` | Cài, cập nhật; `--uninstall` để gỡ |
 
 ### Phím
@@ -155,6 +159,8 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 6. Dòng code mới tối đa 102 cột, không dấu chấm phẩy, nháy đơn; comment nói lý do.
 7. Repo công khai: không để email, đường dẫn riêng hay khóa trong file và commit. Chỉ commit, push khi được yêu cầu.
 
+8. `flow/` là của Linux và macOS. Cái gì chỉ dành cho Windows thì nằm trong `windows/flow/`, không thêm vào `flow/`.
+
 ## Cách làm một tính năng
 
 1. Làm trong repo này, **không sửa trực tiếp `~/.claude/skills/flow`**: phiên đang mở sẽ nạp bản dở dang.
@@ -162,7 +168,12 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 3. Kiểm tra: `claude plugin validate flow` (cả kiểu dữ liệu) và `claude plugin test flow`.
 4. Thử trong cửa sổ thật với một `HOME` riêng, ở cỡ 93×41 và 171×41.
 5. Sao lưu bản đang cài, rồi chép sang một lượt: `rsync -a --delete --exclude .claude-plugin/types --exclude .claude-plugin/tsconfig.json flow/ ~/.claude/skills/flow/`
-6. Cập nhật file này.
+6. Chạy `node windows/port.mjs check`. Nó báo file nào của `flow/` đã đổi mà Windows có bản riêng: đưa thay đổi đó sang `windows/flow/`, rồi `node windows/port.mjs update`. Bỏ qua bước này thì Linux vẫn chạy, còn Windows sẽ cài bản gốc, không có tranh Dojo.
+7. Cập nhật file này.
+
+## Windows và macOS
+
+macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cách hoạt động, cách kiểm tra và những chỗ chưa chạy. Cần PowerShell 7 trở lên. `install.ps1` vẫn phải là ASCII và cú pháp mà 5.1 đọc được, để người chạy nhầm bằng 5.1 thấy lời nhắc thay vì một loạt lỗi.
 
 ## Giới hạn của Claude Code đã gặp (2.1.358)
 
@@ -174,6 +185,7 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 - Sau khi nạp lại, biến của module mất, `$.state` còn (có thể do bản cũ ghi): đọc cẩn thận.
 - Client đang mở được gọi một lần với props cũ sau khi nạp lại; đổi hình dạng props thì đổi `key`.
 - StatusLine chỉ chứa Box, Text, Link, không có Client.
+- Một Client vẽ tối đa 100000 ký tự (cây JSON); chữ trong cả một Pane cũng có giới hạn tương tự, phần thừa bị cắt và chỉ có một dòng WARN trong `--debug-file`.
 - Client tự vẽ thì xóa cả vùng của nó, kể cả tranh bên dưới.
 - `surface.post` mỗi khung hình chỉ giao một tin, tin sau đè tin trước: luôn gửi trọn trạng thái.
 - `$.prompt.submit` từ chối chữ bắt đầu bằng `/`: dùng `$.command.run`.
