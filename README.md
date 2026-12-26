@@ -4,9 +4,9 @@
 
 Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang làm, mỗi subagent là một phân thân, có thú đồng hành, dashboard chuyển động và một Dojo chung, nơi mọi cửa sổ Claude đang mở cùng tập để bạn ngồi xem. Phần nào không thích thì tắt, về lại Claude gốc.
 
-![Demo: ninja diễn theo việc Claude làm, Dojo chung, kéo ninja ra cửa, /plist và phần cài đặt](docs/demo.webp)
+![Demo: ninja diễn theo việc Claude làm, Dojo chung, kéo ninja ra cửa, rồi /dojo war: chọn kế hoạch, tướng và lính ra trận, mỗi trận một doanh trại](docs/demo.webp)
 
-Video 85 giây, không tiếng, quay một phiên demo với dữ liệu và câu trả lời giả. Muốn tua hay tạm dừng thì xem [bản MP4](docs/demo.mp4).
+Không tiếng, quay một phiên demo với dữ liệu và câu trả lời giả. Bản đầy đủ 67 giây, nét hơn và tua được: [MP4](docs/demo.mp4).
 
 ## Có gì trong đó
 
@@ -104,7 +104,7 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | `/dojo scrolls` | Cuộn thành tích |
 | `/dojo settings` | Bật/tắt từng phần |
 | `/dojo war [nhiệm vụ]` | Mở bảng xuất trận. Đang có trận mà tướng nghỉ thì mở để sửa hoặc rút quân |
-| `/dojo war off` | Kết thúc trận |
+| `/dojo war off` | Tắt trận |
 | `/plist` | Mọi session Claude Code đang chạy trên máy |
 | `/go [số]` | Tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
 | `/tell 2 <lời nhắn>` | Gửi lời nhắn cho Claude ở cửa sổ số 2. Gõ `/tell` không kèm gì để xem danh sách cửa sổ |
@@ -168,7 +168,7 @@ Tắt giao diện đi (ví dụ với một session trong `claude agents`) thì 
 
 ## `/dojo war`: Claude làm tướng
 
-Với một việc lớn, gõ `/dojo war` rồi chọn đội hình, sau đó viết nhiệm vụ như bình thường. Claude ở cửa sổ này thành tướng: chia việc cho lính (subagent), gọi Metsuke soát lại, và là người duy nhất báo cáo cho bạn. Tướng báo cáo xong thì trận tự kết thúc.
+Với một việc lớn, gõ `/dojo war` rồi chọn đội hình, sau đó viết nhiệm vụ như bình thường. Claude ở cửa sổ này thành tướng: chia việc cho lính (subagent), gọi Metsuke soát lại, và là người duy nhất báo cáo cho bạn. Báo cáo xong thì lính về, còn tướng nghỉ và chờ: prompt kế tiếp của bạn là nhiệm vụ kế tiếp. Trận chỉ tắt khi bạn gõ `/dojo war off`, hoặc bấm **Retreat** hai lần trong bảng `/dojo war`.
 
 ![Dojo và dashboard khi có trận](docs/screenshots/war.png)
 
@@ -180,13 +180,13 @@ Với một việc lớn, gõ `/dojo war` rồi chọn đội hình, sau đó vi
 | Advanced | Tự chọn model và effort cho từng vai |
 
 - Bạn đặt số lính tối đa cùng lúc, và chọn cả đội chung một thư mục hay mỗi lính một git worktree.
-- Tướng đang nghỉ (chưa có nhiệm vụ, hoặc bạn vừa bấm `Esc`) thì gõ lại `/dojo war` để sửa đội hình, nhấn `x` hai lần để rút quân.
+- Tướng đang nghỉ (chưa có nhiệm vụ, vừa xong một nhiệm vụ, hoặc bạn vừa bấm `Esc`) thì gõ lại `/dojo war` để sửa đội hình, nhấn `x` hai lần để rút quân.
 - Muốn gọi thêm một tiến trình Claude khác, tướng phải hỏi bạn trước.
-- Trong trận, Dojo treo màn và cờ, ninja mặc giáp theo vai, dashboard có khung đỏ, huy hiệu quân số và mỗi lính một thanh kiếm bay. Hết trận thì mọi thứ về như cũ. Không thích thì tắt **War look** trong Settings.
+- Trong trận, Dojo treo màn và cờ, ninja mặc giáp theo vai, dashboard có khung đỏ, huy hiệu quân số và mỗi lính một thanh kiếm bay. Tắt trận thì mọi thứ về như cũ. Không thích thì tắt **War look** trong Settings.
 
 ### Mỗi trận một doanh trại
 
-Cửa sổ xuất quân rời Dojo chung sang doanh trại riêng: mở `/dojo` hay ghép cạnh ô prompt ở đó chỉ thấy tướng và lính của chính trận ấy. Dojo chung vẫn ở cảnh thời bình với các cửa sổ còn lại. Hết trận thì ninja quay về, và bạn lại thấy mọi người.
+Cửa sổ xuất quân rời Dojo chung sang doanh trại riêng: mở `/dojo` hay ghép cạnh ô prompt ở đó chỉ thấy tướng và lính của chính trận ấy. Dojo chung vẫn ở cảnh thời bình với các cửa sổ còn lại. Tắt trận thì ninja quay về, và bạn lại thấy mọi người.
 
 - Có từ hai dojo trở lên thì hiện thanh tab: `道 Shared` là Dojo chung, mỗi `戦` là một trận. Bấm vào tab để chuyển; tab có dấu `?` là ở đó đang có người cần bạn.
 - Gõ `/dojo` lại lúc nào cũng về trận của cửa sổ đang đứng.
