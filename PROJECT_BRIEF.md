@@ -13,6 +13,7 @@ CLAUDE.md                 nhắc đọc file này
 PROJECT_BRIEF.md          file này
 README.md                 giới thiệu, cách cài, cách dùng
 install.sh, install.ps1   cài và gỡ (Linux/macOS, Windows)
+uninstall.sh, uninstall.ps1   gỡ: gọi script cài với --uninstall, -Uninstall
 .claude-plugin/           marketplace.json: cài bằng /plugin install
 docs/                     video demo và ảnh chụp cho README
 extras/

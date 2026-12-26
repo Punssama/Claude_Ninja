@@ -75,6 +75,31 @@ Script làm bốn việc: chép mod vào `~/.claude/skills/flow`, chép theme v�
 
 **Cập nhật:** `git pull` rồi chạy lại script cài.
 
+### Gỡ cài đặt
+
+Chạy trong thư mục đã clone (đã xóa thì clone lại).
+
+Linux và macOS:
+
+```bash
+./uninstall.sh
+```
+
+Windows (PowerShell 7):
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+Script gỡ mod, trả `theme` và `statusLine` trong `settings.json` về như trước khi cài, và bỏ lệnh `dojo` cùng `claude --dojo` khỏi file cấu hình shell. Những gì bị gỡ được cất trong `~/.claude/claude-ninja/backup`.
+
+Cấp bậc, thành tích và lựa chọn của bạn vẫn còn, để cài lại là có ngay. Muốn xóa sạch thì xóa thêm:
+
+- Thư mục `~/.claude/claude-ninja` (bản sao lưu).
+- Các file `~/.claude/plugins/store/flow_*.json` (cấp bậc, thành tích, lựa chọn).
+
+Nếu bạn cài bằng `/plugin install` thì gỡ bằng `/plugin uninstall flow` trong Claude Code.
+
 ### Chỉ cài mod (không theme, dashboard, lệnh shell)
 
 Gõ trong Claude Code:
