@@ -129,7 +129,8 @@ Phần dành cho Windows nằm riêng trong [`windows/`](windows/README.md), `in
 **Lưu ý**
 
 - Không cần cài thêm terminal nào. Windows 11 có sẵn Windows Terminal; bấm mũi tên cạnh tab rồi chọn **About** để xem phiên bản.
-- Khi Dojo đang mở, một tiến trình PowerShell nhỏ chạy kèm để vẽ tranh, tốn khoảng 80 MB RAM và vài phần trăm một nhân CPU. Nó tự tắt sau khi bạn đóng Dojo.
+- `/dojo dock` và `claude --dojo` chia đôi cửa sổ Windows Terminal: Claude bên trái, Dojo ở ô riêng bên phải. `/dojo close` cất ô đó đi, thoát Claude thì nó cũng tự đóng. Bấm chuột vào ô nào thì gõ phím ở ô đó.
+- Khi `/dojo` mở toàn màn hình, một tiến trình PowerShell nhỏ chạy kèm để vẽ tranh, tốn khoảng 80 MB RAM và vài phần trăm một nhân CPU. Nó tự tắt sau khi bạn đóng Dojo.
 - Cài từ bản cũ hơn thì chỉ cần chạy lại script. Nó cũng dọn phần đã thêm vào profile của PowerShell 5.1, nếu có.
 
 **Hạn chế**

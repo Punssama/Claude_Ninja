@@ -477,11 +477,18 @@ test('names are written in pixels, Vietnamese with its marks, and put into the p
 })
 
 /** The dojo in a window of its own, with what the terminal says to each picture. */
-async function entered($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], answer: () => { deny?: string }, env: Record<string, string> = { KITTY_WINDOW_ID: '1', HOME: '/home/me' }) {
+async function entered($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], answer: () => { deny?: string }, env: Record<string, string> = { KITTY_WINDOW_ID: '1', HOME: '/home/me' }, args = 'hall', kept?: Record<string, unknown>) {
   fresh()
   const clock = mock.clock(on, { now: NOON }), sent: string[] = [], opened: unknown[] = []
   mock.env(on, env)
-  mock.store(on, {})
+  if (kept === undefined) mock.store(on, {})
+  else {
+    let version = 1
+    on('store.get', (_, e) => ({ value: kept[e.key], version }) as never)
+    on('store.set', (_, e) => { kept[e.key] = e.value; return { value: { isSet: true, version: (version += 1) } } as never })
+    on('store.delete', (_, e) => { delete kept[e.key]; return { value: undefined } as never })
+    on('store.keys', () => ({ value: Object.keys(kept) }))
+  }
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: { command: 'dojo' } }))
   on('ui.open', (_, e) => { opened.push(e.placement); return { value: { isPlaced: true } } })
@@ -496,7 +503,7 @@ async function entered($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], 
   on('fs.read', () => ({ value: own }))
   on('ui.blit', (_, e) => { sent.push(e.key); return { value: answer() } })
   await $.session.start({ cwd: '/home/me/here', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'dojo', args: 'hall', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 92 } } as never)
+  await $.command.run({ command: 'dojo', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 92 } } as never)
   const ui = await $.ui.mount(PANE)
   const pass = async (steps: number) => { const from = sent.length; for (let i = 0; i < steps; i++) await clock.advance(125); return sent.length - from }
   return { ui, pass, opened, seen: async () => textOf(await ui.drawn()) }
@@ -564,6 +571,45 @@ test('on Windows a helper paints the hall over cells left for it, and the hall i
   await pass(4)
   expect(await seen()).not.toContain(BLANK)
   expect(textOf(await ui.drawn({ in: 'ink0' }))).toMatch(/[\u{1fb00}-\u{1fb3b}▌▐█]/u)
+  await ui.unmount()
+  forget()
+})
+
+test('on Windows the docked dojo is a pane of the terminal, and goes when it is closed', async ($, on) => {
+  forget()
+  const ran: string[][] = [], kept: Record<string, unknown> = { 'beside/99': 5, 'beside/1': 3 }
+  // a helper that is sent away while it is being read from is no helper that has failed
+  let isReady = false, end: (() => void) | undefined
+  on('process.open', () => { isReady = true; return { value: { token: 'easel' } } as never })
+  on('process.send', () => ({ value: undefined }) as never)
+  on('process.close', () => { end?.(); return { value: undefined } as never })
+  on('process.read', () => {
+    if (isReady) { isReady = false; return { value: { stream: 'stdout', text: 'ready\n' } } as never }
+    return new Promise(done => { end = () => done({ deny: 'closed' } as never) })
+  })
+  on('process.run', (_, e) => {
+    ran.push([...e.argv])
+    const stdout = '"claude.exe","1","Console","1","9 K"'
+    return { value: { exitCode: 0, stdout, stderr: '' } } as never
+  })
+  on('fs.exists', (_, e) => ({ value: plain(e.path) === '/home/me/.claude/skills/flow/viewer/dojo.mjs' }))
+  on('ui.close', () => ({ value: undefined }) as never)
+  const env = { OS: 'Windows_NT', USERPROFILE: '/home/me' }
+  const { ui, opened } = await entered($, on, () => ({}), env, 'dock', kept)
+  const argv = ran.find(command => command[0] === 'wt.exe') ?? []
+  expect(argv.slice(0, 5)).toEqual(['wt.exe', '-w', '0', 'split-pane', '--vertical'])
+  expect(argv.slice(-6)).toEqual(['--beside', '1', String(NOON), ';', 'move-focus', 'left'])
+  expect(opened).toEqual([]) // nothing is docked in here
+  expect(kept['beside/1']).toBe(NOON)
+  expect(kept['beside/99']).toBe(undefined) // nothing is left of one that has ended
+  const dojo = (args: string) => $.command.run({
+    command: 'dojo', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 92 },
+  } as never)
+  await dojo('close')
+  expect(kept['beside/1']).toBe(undefined)
+  await dojo('dock')
+  expect(ran.filter(command => command[0] === 'wt.exe').length).toBe(2)
+  expect(kept['beside/1']).toBe(NOON)
   await ui.unmount()
   forget()
 })

@@ -9,9 +9,10 @@ import { ASIDE, HINT, PLAIN_HINT, plates } from './dojo/hall'
 import { ROOMS } from './dojo/rooms'
 import {
   blankNow, calmHall, cancelHall, dragHall, dropHall, enterHall, goHome, hallNow, holdHall, inkNow,
-  keepHall, leaveHall, noteHall, PANE as DOJO, pointHall, showArea, showVenue, tabsNow, touchHall, turnLight,
+  keepHall, leaveHall, noteHall, PANE as DOJO, pointHall, restEasel, showArea, showVenue, tabsNow, touchHall, turnLight,
 } from './hall'
 import { nameOf } from './hall/clans'
+import { leaveBeside, standBeside } from './beside'
 import { openNow } from './hall/guests'
 import { goTo } from './alert'
 import { stopping } from './hall/stop'
@@ -156,6 +157,7 @@ export function gate(on: On): void {
     const war = /^(?:war|chi[eế]n|戦|軍)(?:\s+([\s\S]*))?$/i.exec(e.args.trim().normalize('NFC'))
     if (war !== null) return openWar($, war[1] ?? '')
     if (CLOSING.test(args)) {
+      await leaveBeside($)
       await $.ui.close({ id: DOJO })
       leaveHall()
       seated($, 'none')
@@ -166,6 +168,15 @@ export function gate(on: On): void {
     // while Claude or a helper of its works, that is what there is to see; and from the dock, the hall
     const now = await roomNow($), isBusy = (await claudeNow($)) === 'working' || news.helpers.size > 0
     const to = asked ?? (isBusy || now === 'prompt' ? 'hall' : now)
+    if (to === 'prompt' && await standBeside($)) {
+      // it has a pane of the terminal's own: the one in here is not needed
+      await arrived($)
+      await $.ui.close({ id: DOJO })
+      leaveHall()
+      seated($, 'none')
+      await restEasel($)
+      return {}
+    }
     await update($, room, () => to)
     await arrived($)
     goHome() // where a war is on here, that is what is seen first
@@ -211,7 +222,7 @@ export function gate(on: On): void {
     const area = isDock
       ? { x: 0, y: 0, columns, rows: rows - DOCK_BELOW }
       : { x: 0, y: ABOVE + over, columns, rows: rows - ABOVE - over - BELOW }
-    const { show: picture, words } = isLive(open) ? await hallNow($, area.columns, area.rows) : { show: null as Show | null, words: null }
+    const { show: picture, words } = isLive(open) ? await hallNow($, area.columns, area.rows, isDock) : { show: null as Show | null, words: null }
     // The hall is a wall of small pictures with words on them. No client that draws by itself may lie over
     // it, for the region of one is wiped before each drawing: so the doors above and the line below are two
     // of their own, and what hears the pointer between them never draws.

@@ -32,6 +32,7 @@ import { clans as open, end, stored } from './feed'
 
 const STEP_MS = 125
 const FEED_MS = 500, CHOICES_MS = 3000
+const BESIDE_MS = 700 // between two looks at whether it is still wanted beside a chat
 const LEAST = { columns: 30, rows: 10 }
 const ID = 0x5d0000 + ((process.pid & 0xff) << 8) // the pictures' own numbers
 const TORII = '#f4795b', FAINT = '#8b86a0'
@@ -50,6 +51,15 @@ has a camp of its own: while there is one, you choose first which dojo to look a
 Give Claude its work in another terminal, or start it with \`claude --dojo\`.`
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) { console.log(HELP); process.exit(0) }
+// opened by /dojo dock on Windows (hooks/beside.ts): it goes with that Claude Code, or when it is told to
+const besideAt = process.argv.indexOf('--beside')
+const host = besideAt < 0 ? null
+  : { pid: Number(process.argv[besideAt + 1]), stamp: Number(process.argv[besideAt + 2]) }
+function isWanted(): boolean {
+  if (host === null) return true
+  try { process.kill(host.pid, 0) } catch { return false }
+  return stored()[`beside/${host.pid}`] === host.stamp
+}
 if (!stdin.isTTY || !stdout.isTTY) { console.error('dojo needs a terminal to draw in'); process.exit(1) }
 
 const paint = (color: string, text: string, isBold = false) =>
@@ -143,7 +153,7 @@ let shown: Plate[] = []
 let head = '', foot = '', told = ''
 let isDirty = true // everything is drawn anew
 let isAway = false
-let fedAt = 0, chosenAt = 0
+let fedAt = 0, chosenAt = 0, askedAt = 0
 // the window's ninja the mouse is down on, and what was last done to a session, told for a while
 let held: { id: string; column: number; row: number } | null = null
 let notice = { text: '', until: 0 }
@@ -286,6 +296,7 @@ function frame(steps: number): void {
 
 function tick(): void {
   const now = Date.now()
+  if (now - askedAt >= BESIDE_MS) { askedAt = now; if (!isWanted()) leave() }
   if (now - chosenAt >= CHOICES_MS) { choices = chosen(); chosenAt = now }
   if (!isReading && now - fedAt >= FEED_MS) {
     isReading = true

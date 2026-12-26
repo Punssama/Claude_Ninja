@@ -127,12 +127,15 @@ function say(shown: Show): Hall {
 }
 
 /** The hall for the pane: what is on its tiles now, and the words over it. `show` is null where the terminal shows no pictures. */
-export async function hallNow($: EngineInterface, columns: number, rows: number): Promise<{ show: Show | null; words: Hall | null }> {
+export async function hallNow(
+  $: EngineInterface, columns: number, rows: number, isBeside = false,
+): Promise<{ show: Show | null; words: Hall | null }> {
   const { clans: seen } = here()
   let said = (await read($, hall)) ?? say(unseen)
   const cell = await read($, CELL)
-  const isPainted = await mayPaint($)
-  const isWithout = cell === undefined || isBare || isPainted
+  // beside the chat a painted hall would flicker (see beside.ts): there it is in characters
+  const mayBe = await mayPaint($), isPainted = mayBe && !isBeside
+  const isWithout = cell === undefined || isBare || mayBe
   // too little room to draw it in characters, or no colors to do it with: it is only told
   const isSmall = columns < LEAST_INK.columns || rows < LEAST_INK.rows
   const isTold = isWithout && !isPainted && (isSmall || Boolean(await $.env.get('NO_COLOR')))
@@ -310,6 +313,11 @@ async function step($: EngineInterface): Promise<void> {
   }
 }
 
+/** The helper that paints is not needed any more. */
+export async function restEasel($: EngineInterface): Promise<void> {
+  sent = null
+  await dismiss($)
+}
 /** Somebody looks in: it comes to life. */
 export async function enterHall($: EngineInterface): Promise<void> {
   if (isOpen) return

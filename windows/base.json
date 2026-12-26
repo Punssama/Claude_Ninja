@@ -1,5 +1,7 @@
 {
   ".claude-plugin/plugin.json": "9c6dcb2654efcd0e5e6cc55909c42f7cf5fcbfbaa390607c49bbaf585cf68468",
+  "hooks/arrive.ts": "9e9bd1542c749d07359978da0e2ba77836e664eeadcd08ab71a050ba720fae1e",
+  "hooks/beside.ts": null,
   "hooks/easel.ts": null,
   "hooks/gate.tsx": "5a1c8332f44b17f2b980d5e3b4f81face6f2e531ad77bb35c6268f8442fbc19d",
   "hooks/hall.ts": "e0144681dc791d25c5c42e6b578c76fb7437823c1538fb3b23082d28b03c75c5",

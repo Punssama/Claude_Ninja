@@ -24,7 +24,7 @@ shell/                    hàm `dojo` và `claude --dojo` cho bash/zsh/PowerShel
 windows/                  phần dành cho Windows, không file nào của Linux đọc tới nó
   README.md               cách nó hoạt động, cách sửa
   port.mjs, base.json     ghép lên một bản chép của flow/, và kiểm tra còn khớp không
-  flow/                   chỉ những file mới hoặc khác flow/ (easel.ts, windows.ts, ink.tsx, hall/sixel.ts, ...)
+  flow/                   chỉ những file mới hoặc khác flow/ (easel.ts, beside.ts, windows.ts, hall/sixel.ts, ...)
 flow/                     MOD (Linux, macOS)
   .claude-plugin/plugin.json   tên, phiên bản
   types/index.d.ts        mọi kiểu dữ liệu và mọi giá trị trong $.state

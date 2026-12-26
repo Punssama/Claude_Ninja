@@ -232,6 +232,14 @@ export const wordLine = (plates: readonly Plate[]): string => `${['W', ...plates
 type Child = Awaited<ReturnType<EngineInterface['process']['open']>>['token']
 let child: Child | null = null
 let state: 'none' | 'starting' | 'up' | 'broken' = 'none'
+let calls = 0 // of the helper so far; the last is the one that counts
+let waiting: ((isUp: boolean) => void)[] = [] // who wants to know what becomes of it
+function settle(to: 'up' | 'broken'): void {
+  state = to
+  if (to === 'broken') child = null
+  for (const done of waiting) done(to === 'up')
+  waiting = []
+}
 
 /**
  * Whether pictures may be shown this way here: on Windows, unless another terminal says its name or
@@ -249,11 +257,18 @@ export async function mayPaint($: EngineInterface): Promise<boolean> {
 export function isPainting($: EngineInterface, pid: number, onChange: () => void): boolean {
   if (state === 'none') {
     state = 'starting'
-    begin($, pid, onChange).catch(() => { state = 'broken'; child = null; onChange() })
+    const own = (calls += 1)
+    begin($, pid, own, onChange).catch(() => {
+      if (own !== calls) return // it was sent away: what was still being read of it is no failure
+      settle('broken')
+      onChange()
+    })
   }
   return state === 'up'
 }
-async function begin($: EngineInterface, pid: number, onChange: () => void): Promise<void> {
+async function begin(
+  $: EngineInterface, pid: number, own: number, onChange: () => void,
+): Promise<void> {
   const { token } = await $.process.open({
     argv: helper(pid, (await $.env.get('WT_SESSION')) !== undefined),
   })
@@ -261,13 +276,22 @@ async function begin($: EngineInterface, pid: number, onChange: () => void): Pro
   await $.process.send({ token, text: `${SOURCE}\n${END}\n` })
   for (;;) {
     const piece = await $.process.read({ token })
-    if (child !== token) return // it was sent away
-    if ('exit' in piece) { state = 'broken'; child = null; onChange(); return }
+    if (own !== calls) return // it was sent away
+    if ('exit' in piece) { settle('broken'); onChange(); return }
     if ('text' in piece && piece.stream === 'stdout' && piece.text.includes('ready')) {
-      state = 'up'
+      settle('up')
       onChange()
     }
   }
+}
+/** Whether this is Windows Terminal, with pictures: the helper is asked where the environment says nothing. */
+export async function isInTerminal($: EngineInterface, pid: number): Promise<boolean> {
+  if (!(await mayPaint($))) return false
+  if (state === 'up') return true
+  return new Promise(done => {
+    waiting.push(done)
+    isPainting($, pid, () => {})
+  })
 }
 export async function send($: EngineInterface, text: string): Promise<void> {
   if (child !== null && state === 'up') await $.process.send({ token: child, text })
@@ -276,9 +300,10 @@ export async function send($: EngineInterface, text: string): Promise<void> {
 export async function dismiss($: EngineInterface): Promise<void> {
   const token = child
   if (token === null || state !== 'up') return
+  calls += 1
   child = null
   state = 'none'
   await $.process.close({ token })
 }
 /** As if it had never been called, for tests. */
-export function forget(): void { child = null; state = 'none' }
+export function forget(): void { calls += 1; child = null; state = 'none'; waiting = [] }

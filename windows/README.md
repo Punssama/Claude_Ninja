@@ -23,7 +23,7 @@ claude plugin validate /tmp/flow-windows && claude plugin test /tmp/flow-windows
 
 Chạy `claude plugin test flow` trên Windows thì có 7 test hỏng, vì chúng so đường dẫn kiểu Linux. Bản ghép ở trên có test đã sửa, chạy được trên cả hai.
 
-## Tranh trong Claude, trên Windows Terminal
+## Trang `/dojo` có tranh, trên Windows Terminal
 
 Claude Code chỉ gửi ảnh theo giao thức kitty, còn Windows Terminal chỉ hiểu sixel. `hooks/easel.ts` làm cầu nối:
 
@@ -40,6 +40,12 @@ Cần nhớ khi sửa:
 - Sixel trong Windows Terminal tính mỗi ô là 10×20 điểm, bất kể phông chữ.
 - Tiến trình đó cần khoảng nửa giây để khởi động, vì PowerShell biên dịch C# mỗi lần. Trong lúc ấy chỗ của sảnh để trống.
 - Một Client vẽ tối đa 100000 ký tự, và chữ trong cả một Pane cũng có giới hạn: phần thừa bị cắt, chỉ có một dòng WARN trong `--debug-file`.
+
+## Dojo ghép cạnh chat
+
+Mỗi khi một hàng trên màn hình đổi, Claude Code gửi `ESC[K` xóa **cả hàng** rồi viết lại, và tranh sixel nằm cùng hàng mất theo. Ghép cạnh chat bằng cách ở trên thì tranh chớp liên tục, có vẽ lại nhanh mấy cũng vậy. Trang toàn màn hình không bị, vì không chung hàng với thứ gì cử động.
+
+Vì vậy `hooks/beside.ts` mở một ô riêng của Windows Terminal (`wt -w 0 split-pane`), chạy lệnh `dojo` trong đó với `--beside <pid> <số>`. Số đó nằm trong `$.store` (`beside/<pid>`): xóa đi, hoặc ghi số mới, thì ô cũ tự đóng. Claude thoát thì nó cũng đóng. Không mở được ô thì Dojo ghép cạnh được vẽ bằng ký tự.
 
 Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/pixtuoid) (MIT).
 
