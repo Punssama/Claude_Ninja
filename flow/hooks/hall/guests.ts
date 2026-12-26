@@ -6,6 +6,7 @@ import { gather, number, roll } from './clans'
 import type { Clan, Roll } from './clans'
 import { news } from './deeds'
 import { askedIn } from '../procs'
+import { reportIn } from '../war/aid'
 import { sessionsIn, transcriptOf } from './watch'
 import type { Files, Session } from './watch'
 
@@ -66,6 +67,18 @@ export async function listed($: EngineInterface): Promise<{
     asked.set(session.id, last.asked)
   }
   return { own, sessions, numbers: kept.known, asked }
+}
+
+/** How the background session of this job stands, and what it said last if that ended its work. */
+export async function reportOf($: EngineInterface, job: string): Promise<{ isRunning: boolean; isIdle: boolean; text: string }> {
+  const { files, config, sessions } = await around($)
+  const session = sessions.find(s => s.isBackground && s.job === job)
+  if (session === undefined) return { isRunning: false, isIdle: false, text: '' }
+  if (session.status !== 'idle') return { isRunning: true, isIdle: false, text: '' }
+  const { file } = await transcriptOf(files, config, session)
+  const size = (await files.stat(file))?.size ?? 0, from = Math.max(0, size - FIRST)
+  const text = size === 0 ? '' : reportIn((await files.read(file, from, size - from)).split('\n'))
+  return { isRunning: true, isIdle: true, text }
 }
 
 /** Everybody in the hall, this window among them. */

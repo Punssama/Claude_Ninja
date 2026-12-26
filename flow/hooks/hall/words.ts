@@ -1,6 +1,6 @@
 // The words in the hall: a name at the feet of whoever is busy, and the board with the last deeds. The names
 // are drawn into the picture; the board's words are characters on its dark wood.
-import type { Hall, Tone } from '../../types'
+import type { Force, Hall, Tone } from '../../types'
 import { TONES } from '../dojo/hall'
 import { widthOf } from '../dojo/page'
 import { OUTFITS } from '../mascot/outfits'
@@ -22,25 +22,48 @@ const said = ({ tool, what }: Deed) => (tool === 'Bash' && what !== '' ? `$ ${wh
 const timed = (ms: number) => { const m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `for ${m}m` : `for ${Math.floor(m / 60)}h ${m % 60}m` }
 const SHORT = 12 // columns of a window's name on its plate, where what it does stands beside it
 
-/** What stands at somebody's feet: in short, in full, and in which color. `many` where windows are to be told apart. */
-function about(p: Person, news: News, now: number, many: boolean, isBackground = false): { text: string; more: string; tone: Tone } | null {
+const PARTS = { general: 'General', soldier: 'Soldier', metsuke: 'Metsuke' } as const
+
+/**
+ * What stands at somebody's feet: in short, in full, and in which color. `many` where windows are to
+ * be told apart; `isAtWar` where its window is, and that is to be seen.
+ */
+function about(p: Person, news: News, now: number, many: boolean, isBackground = false, isAtWar = false): { text: string; more: string; tone: Tone } | null {
   const n = many ? `${p.number} ` : ''
   if (p.who === 'master') {
-    const who = many ? `${p.number} ${p.name}` : 'Claude'
-    if (news.needs !== null) return { text: `${who} needs you`, more: `${who} waits for you: ${news.needs}`, tone: 'amber' }
+    const who = many ? `${p.number} ${p.name}` : isAtWar ? PARTS.general : 'Claude'
+    const whole = many && isAtWar ? `${who} · ${PARTS.general}` : who
+    if (news.needs !== null) return { text: `${who} needs you`, more: `${whole} waits for you: ${news.needs}`, tone: 'amber' }
     if (news.isRolling) return { text: many ? `${n}Compacting` : 'Compacting', more: 'The conversation is made shorter', tone: 'gold' }
     const { deed } = p
     if (deed) {
       const tone = deed.state === 'bad' ? 'red' : 'gold'
-      return many ? { text: `${n}${cut(p.name, SHORT)} · ${said(deed)}`, more: `${who} · ${said(deed)}`, tone } : { text: said(deed), more: said(deed), tone }
+      const more = many || isAtWar ? `${whole} · ${said(deed)}` : said(deed)
+      return { text: many ? `${n}${cut(p.name, SHORT)} · ${said(deed)}` : said(deed), more, tone }
     }
-    if (!many) return null
+    if (isAtWar && news.claude !== 'working') {
+      const how = news.war?.stage === 'armed' ? 'ready, waits for the task' : 'at war'
+      return { text: who, more: `${whole} · ${how}`, tone: 'gold' }
+    }
+    if (!many) return isAtWar ? { text: who, more: `${who} · at war`, tone: 'gold' } : null
     const since = news.claude === 'working' ? news.startedAt : news.endedAt
-    return { text: who, more: [who, news.claude === 'working' ? 'at work' : 'resting', since > 0 ? timed(now - since) : '', isBackground ? 'in the background' : ''].filter(Boolean).join(' · '), tone: news.claude === 'working' ? 'green' : 'faint' }
+    return { text: who, more: [whole, news.claude === 'working' ? 'at work' : 'resting', since > 0 ? timed(now - since) : '', isBackground ? 'in the background' : ''].filter(Boolean).join(' · '), tone: news.claude === 'working' ? 'green' : 'faint' }
   }
-  if (p.who === 'copy') return p.deed ? { text: `${many ? `${p.number}· ` : ''}${said(p.deed)}`, more: `${many ? `${p.number} ` : ''}Claude at the same time · ${said(p.deed)}`, tone: 'blue' } : null
-  const doing = p.deed ? said(p.deed) : p.name
-  return { text: many ? `${p.number}↳ ${doing}` : doing, more: `${many ? `${p.number}↳ ` : ''}${p.name}${p.deed ? ` · ${said(p.deed)}` : ''}`, tone: 'violet' }
+  if (p.who === 'copy') return p.deed ? { text: `${many ? `${p.number}· ` : ''}${said(p.deed)}`, more: `${many ? `${p.number} ` : ''}${isAtWar ? PARTS.general : 'Claude'} at the same time · ${said(p.deed)}`, tone: 'blue' } : null
+  const doing = p.deed ? said(p.deed) : p.name, part = p.look.part ? `${PARTS[p.look.part]} · ` : ''
+  return { text: many ? `${p.number}↳ ${doing}` : doing, more: `${many ? `${p.number}↳ ` : ''}${part}${p.name}${p.deed ? ` · ${said(p.deed)}` : ''}`, tone: 'violet' }
+}
+
+/** What is out for the wars of all windows; null while there is none. */
+function forceOf(clans: readonly Clan[]): Force | null {
+  const wars = clans.flatMap(({ news: { war, helpers } }) => (war === null ? [] : [{ war, helpers }]))
+  if (wars.length === 0) return null
+  const parts = wars.flatMap(({ war, helpers }) => [...helpers.keys()].map(id => war.parts.get(id)))
+  return {
+    isArmed: wars.every(({ war }) => war.stage === 'armed'),
+    soldiers: parts.filter(part => part === 'soldier').length,
+    metsuke: parts.filter(part => part === 'metsuke').length,
+  }
 }
 
 /** All windows' news as one: what the line under the hall and the board tell. */
@@ -81,7 +104,9 @@ function names(on: Cast, show: Show, clans: readonly Clan[], now: number): Name[
   const clanOf = new Map(clans.map(c => [c.id, c]))
   const told = (p: Person) => {
     const clan = clanOf.get(p.clan)
-    return clan === undefined ? null : about(p, clan.news, now, many, clan.isBackground)
+    if (clan === undefined) return null
+    const isAtWar = on.isWarShown && clan.news.war !== null
+    return about(p, clan.news, now, many, clan.isBackground, isAtWar)
   }
   const door = doorOf(on, show)
   const out: Name[] = [], taken: { from: number; to: number; middle: number }[] = []
@@ -164,8 +189,11 @@ export function words(on: Cast, show: Show, clans: readonly Clan[], now: number,
   const clanOf = new Map(clans.map(c => [c.id, c]))
   const told = (p: Person) => {
     const clan = clanOf.get(p.clan)
-    return clan === undefined ? null : about(p, clan.news, now, many, clan.isBackground)
+    if (clan === undefined) return null
+    const isAtWar = on.isWarShown && clan.news.war !== null
+    return about(p, clan.news, now, many, clan.isBackground, isAtWar)
   }
+  const war = on.isWarShown ? forceOf(clans) : null
   // the same places once more in cells, for the pointer
   const labels: Hall['labels'] = names(on, show, clans, now).map(({ tag, ...name }) => {
     const x = Math.floor(tag.x / cell.width), y = Math.max(0, Math.min(rows - 1, Math.floor((tag.y + MIDDLE * tag.size) / cell.height)))
@@ -179,6 +207,6 @@ export function words(on: Cast, show: Show, clans: readonly Clan[], now: number,
     labels, pointed: labels.some(l => l.id === pointed) ? pointed : null, board, lines: lines.map(line => ({ ...line, text: cut(line.text, board?.width ?? WIDEST) })),
     crew: on.people.filter(p => !p.isLeaving).map(p => ({ id: p.id, act: p.act, text: told(p)?.text ?? p.name, tone: told(p)?.tone ?? ('faint' as const) })),
     area: show.area, outside: outside(on.people),
-    ...all(clans),
+    ...all(clans), ...(war ? { war } : {}), // in peace nothing of it is said
   }
 }

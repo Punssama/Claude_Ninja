@@ -8,8 +8,10 @@ import { bonded, grown, heartsOf, PETTED, SIDE_BY_SIDE } from './bond'
 import { looks, picks, recall } from './choices'
 import { busyWith, isTest } from './doing'
 import { PANE } from './hall'
+import { GO, heard, startWatch, typed } from './alert'
 import { PLIST } from './plist'
 import { TELL } from './tell'
+import { rejoin, settled, turnBegun, turnEnded } from './war'
 import { began, ended, news, turned } from './hall/deeds'
 import { FIELD } from './mascot/field'
 import { PET_NAMES, PETS } from './mascot/pets'
@@ -260,9 +262,12 @@ export function mascots(on: On): void {
     await arrive($).catch(() => {})
     const started = await next(e)
     try {
-      await $.command.register({ name: 'dojo', argumentHint: '[dojo|yard|dock|companions|outfit|season|scrolls|settings|close]', description: 'Watch Claude in every window train in one dojo, pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
+      await $.command.register({ name: 'dojo', argumentHint: '[dojo|war|yard|dock|companions|outfit|season|scrolls|settings|close]', description: 'Watch Claude in every window train in one dojo, lead a troop of subagents into a task (war), pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
       await $.command.register(TELL)
       await $.command.register(PLIST)
+      await $.command.register(GO)
+      quietly(startWatch($))
+      quietly(rejoin($))
       await recall($)
       const kept = heartsOf(bonded(await $.store.get('bonds').catch(() => undefined)))
       await update($, hearts, () => kept)
@@ -288,6 +293,7 @@ export function mascots(on: On): void {
   // It is told that a key was pressed, never which, and the key does not wait for it.
   let pressed = 0
   on('prompt.edit', ($, e, next) => {
+    quietly(typed($))
     pressed += 1
     $.state.set(KEYS, pressed).catch(() => {})
     return next(e)
@@ -354,6 +360,7 @@ export function mascots(on: On): void {
 
   on('turn.start', async ($, e, next) => {
     const id = e.agentId
+    quietly(turnBegun($, id))
     if (id === undefined) { failed = 0; running.clear(); turned('working'); quietly(update($, claude, () => 'working' as const)); quietly(stir($, 0, { isAtWork: true })); quietly(begin($)) }
     else {
       const name = nameOf(e.text)
@@ -366,6 +373,7 @@ export function mascots(on: On): void {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     const id = e.agentId
+    quietly(turnEnded($, id, e.reason))
     if (id !== undefined) { news.helpers.delete(id); quietly(update($, helpers, list => list.filter(h => h.id !== id))); return done }
     running.clear()
     rest?.cancel()
@@ -388,6 +396,8 @@ export function mascots(on: On): void {
 
   // What Claude waits for shows over its ninja's head in the hall.
   on('session.state', ($, e, next) => {
+    quietly(heard($, e.status, e.waitingFor))
+    settled($, e.status)
     news.needs = e.status === 'waiting' ? e.waitingFor ?? 'an answer' : null
     return next(e)
   })

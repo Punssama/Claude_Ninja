@@ -4,6 +4,7 @@
 import type { SeasonName } from '../../types'
 import { picture, stamp } from './brush'
 import type { Picture, Sprite } from './brush'
+import { camp } from './camp'
 import { falling } from './garden'
 import type { Hour } from './garden'
 import { png, text64 } from './png'
@@ -35,6 +36,8 @@ export type Show = {
   top: number
   hour: Hour
   season: SeasonName
+  /** Whether it is dressed for a war. */
+  isWar: boolean
   /** The terminal's pixels in one of the hall's, across and down; and the same as whole numbers. */
   scale: { x: number; y: number }
   ratio: { x: Ratio; y: Ratio }
@@ -76,13 +79,22 @@ export function framed({ columns, rows, cell }: Size): { size: Size; left: numbe
   return { size: { columns: wide, rows: high, cell }, left: Math.floor((columns - wide) / 2), top: Math.floor((rows - high) / 2), width: ROOM.width, height }
 }
 
-/** The empty hall for a window of this size, cut up. */
-export function build(region: Size, hour: Hour, season: SeasonName, area = 0): Show {
+/** Whether a hall was built for a window of this very size. */
+export const isSamePlace = (region: Size, last: Show | null): last is Show =>
+  last !== null && JSON.stringify(last.region) === JSON.stringify(region)
+
+/**
+ * The empty hall for a window of this size, cut up. `last` is the one before it: where the window has
+ * not changed the places are the same ones, and everybody can stay at theirs.
+ */
+export function build(region: Size, hour: Hour, season: SeasonName, area = 0, isWar = false, last: Show | null = null): Show {
   const { size, left, top, width, height } = framed(region), { columns, rows, cell } = size
   const ratio = { x: { out: columns * cell.width, art: width }, y: { out: rows * cell.height, art: height } }
   const scale = { x: ratio.x.out / width, y: ratio.y.out / height }
-  const plans = [plan(width, height, { width: cell.width / scale.x, height: cell.height / scale.y }), yardPlan(width, height)] as const
+  const plans = isSamePlace(region, last) ? last.plans
+    : [plan(width, height, { width: cell.width / scale.x, height: cell.height / scale.y }), yardPlan(width, height)] as const
   const planned = plans[area === 0 ? 0 : 1], ground = area === 0 ? room(planned, hour, season) : yard(planned, hour, season)
+  if (isWar) camp(ground, planned, hour, area)
   const across = new Uint8Array(width), down = new Uint8Array(height), kept = new Map<string, string>()
   const each = Math.max(TILE, Math.ceil(Math.sqrt((width * height) / MOST_TILES)))
   const wide = parts(columns, (each * scale.x) / cell.width), high = parts(rows, (each * scale.y) / cell.height)
@@ -95,7 +107,7 @@ export function build(region: Size, hour: Hour, season: SeasonName, area = 0): S
     return tile
   }))
   const weather = planned.view ? falling(planned.view.width, planned.view.height, season, area === 0 ? 1 : 3) : []
-  const show: Show = { region, size, left, top, hour, season, scale, ratio, area, plan: planned, plans, weather, tiles: grid.flat(), grid, across, down, kept }
+  const show: Show = { region, size, left, top, hour, season, isWar, scale, ratio, area, plan: planned, plans, weather, tiles: grid.flat(), grid, across, down, kept }
   for (const tile of show.tiles) tile.png = packed(show, tile)
   return show
 }

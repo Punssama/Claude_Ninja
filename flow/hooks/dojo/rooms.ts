@@ -240,6 +240,7 @@ const SWITCHES: readonly { id: Feature | 'talk' | 'motion' | 'theme'; name: stri
   { id: 'pets', name: 'Companions', note: 'beside it' },
   { id: 'hide', name: 'Hide to read', note: 'on scroll up' },
   { id: 'send', name: 'Drag to stop', note: 'in the dojo' },
+  { id: 'alert', name: 'Call me', note: 'when you are away' },
   { id: 'talk', name: 'Talk', note: 'speech bubbles' },
   { id: 'toasts', name: 'Toasts', note: 'ranks, scrolls' },
   { id: 'weather', name: 'Weather', note: 'petals, snow…' },
@@ -249,6 +250,7 @@ const SWITCHES: readonly { id: Feature | 'talk' | 'motion' | 'theme'; name: stri
   { id: 'hints', name: 'Example prompts', note: 'themed hints' },
   { id: 'edge', name: 'Prompt edge', note: 'red bar on yours' },
   { id: 'code', name: 'Code headers', note: 'language on top' },
+  { id: 'war', name: 'War look', note: 'dojo, dashboard' },
   { id: 'theme', name: 'Samurai colors', note: 'opens /theme' },
 ]
 const isSwitchedOn = (id: (typeof SWITCHES)[number]['id'], { choices, isThemed }: Sight): boolean =>
@@ -261,7 +263,9 @@ export const isWhole = ({ choices, isThemed }: Pick<Sight, 'choices' | 'isThemed
 export function settings(on: Page, sight: Sight, top: number): void {
   const { columns, rows } = on
   const { focus, choices } = sight
-  const across = columns >= 84 ? 2 : 1
+  // side by side in a wide window, and in one that is too short to list them all
+  const isShort = rows - 1 - (top + 1) < SWITCHES.length
+  const across = columns >= 84 || (columns >= 44 && isShort) ? 2 : 1
   const each = Math.ceil(SWITCHES.length / across)
   const step = rows - top - 3 >= each * 2 ? 2 : 1
   const wide = Math.min(40, Math.floor((columns - 1) / across))

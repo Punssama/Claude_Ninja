@@ -4,9 +4,30 @@ import type { Proc } from '../types'
 import { widthOf } from './dojo/page'
 import { C } from './paint'
 
-// Opens a background session in a terminal window of its own. $1 its job, $2 the folder it is in.
+// Brings the window that a process runs in to the front: the one whose process is an ancestor of it.
+// Hyprland only; says no where it cannot.
+const RAISE = [
+  'raise() {',
+  '  p=$1',
+  '  command -v hyprctl >/dev/null && [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || return 1',
+  '  windows=$(hyprctl clients -j | tr -d " \\n")',
+  '  while [ "${p:-0}" -gt 1 ]; do',
+  '    case "$windows" in *"\\"pid\\":$p,"*)',
+  '      [ "$(hyprctl dispatch "hl.dsp.focus({ window = \\"pid:$p\\" })")" = ok ] && return 0',
+  '      [ "$(hyprctl dispatch focuswindow "pid:$p")" = ok ] && return 0',
+  '      return 1 ;;',
+  '    esac',
+  '    p=$(ps -o ppid= -p "$p" | tr -d " ")',
+  '  done',
+  '  return 1',
+  '}',
+].join('\n')
+
+// Goes to a background session: the window it is already open in, else a new one. $1 its job, $2 its folder.
 const ATTACH = [
+  RAISE,
   'job=$1; cd "$2" 2>/dev/null',
+  'for p in $(pgrep -f "claude attach $job\\$" 2>/dev/null); do raise "$p" && exit 0; done',
   'unset CLAUDECODE CLAUDE_CODE_SESSION_ID CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_ENTRYPOINT CLAUDE_PID',
   'unset CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN',
   'if [ -n "$KITTY_WINDOW_ID" ] && command -v kitty >/dev/null; then',
@@ -22,22 +43,47 @@ const ATTACH = [
   'exit 4',
 ].join('\n')
 
-// Brings the window that a session runs in to the front: the one whose process is an ancestor of
-// the session's. Hyprland only; $1 the session's process.
-const FOCUS = [
-  'p=$1',
-  'command -v hyprctl >/dev/null && [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || exit 4',
-  'windows=$(hyprctl clients -j | tr -d " \\n")',
-  'while [ "${p:-0}" -gt 1 ]; do',
-  '  case "$windows" in *"\\"pid\\":$p,"*)',
-  '    [ "$(hyprctl dispatch "hl.dsp.focus({ window = \\"pid:$p\\" })")" = ok ] && exit 0',
-  '    [ "$(hyprctl dispatch focuswindow "pid:$p")" = ok ] && exit 0',
-  '    exit 4 ;;',
+// $1 the session's process
+const FOCUS = [RAISE, 'raise "$1" || exit 4'].join('\n')
+
+// Notifications go over the bus by hand: notify-send 0.8.8 takes some servers for ones without actions.
+const NOTIFIER = 'org.freedesktop.Notifications'
+const PLACE = '/org/freedesktop/Notifications'
+// Waits, detached, for a click on notification $1, upon which the rest of the arguments are run.
+const WAIT = [
+  'id=$1; shift; d=$(mktemp -d) && mkfifo "$d/f" || exit 1',
+  `timeout 3600 gdbus monitor --session --dest ${NOTIFIER} --object-path ${PLACE} >"$d/f" & ear=$!`,
+  'exec 3<"$d/f"; rm -r "$d"',
+  'while read -r line <&3; do',
+  '  case "$line" in',
+  '    *"ActionInvoked (uint32 $id, "*) kill "$ear"; exec "$@" ;;',
+  '    *"NotificationClosed (uint32 $id, "*) kill "$ear"; exit ;;',
   '  esac',
-  '  p=$(ps -o ppid= -p "$p" | tr -d " ")',
   'done',
-  'exit 4',
 ].join('\n')
+// Puts a notification up and says its number. $1 what waits, $2 its title, $3 its words, both quoted for the
+// bus. 4 where there is nothing to raise it with.
+const CALL = [
+  'command -v gdbus >/dev/null && command -v setsid >/dev/null || exit 4',
+  'wait=$1 title=$2 body=$3; shift 3',
+  `out=$(gdbus call --session --dest ${NOTIFIER} --object-path ${PLACE} --method ${NOTIFIER}.Notify \\`,
+  '  \'"Claude Code"\' 0 \'""\' "$title" "$body" "[\'default\', \'Open\', \'open\', \'Open\']" "{\'urgency\': <byte 1>}" "int32 -1") || exit 4',
+  'id=${out#*uint32 }; id=${id%%,*}',
+  'setsid sh -c "$wait" sh "$id" "$@" >/dev/null 2>&1 </dev/null &',
+  'echo "$id"',
+].join('\n')
+
+/** The command that calls the person, and runs `then` if they answer by a click. It prints the call's number. */
+export function calling(title: string, body: string, then: readonly string[]): string[] {
+  // a notification server may read its words as markup
+  const plain = body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return ['sh', '-c', CALL, 'sh', WAIT, JSON.stringify(title), JSON.stringify(plain), ...then]
+}
+
+/** The command that takes a notification back; what waits for its click ends with it. */
+export const closing = (id: number): string[] => [
+  'gdbus', 'call', '--session', '--dest', NOTIFIER, '--object-path', PLACE, '--method', `${NOTIFIER}.CloseNotification`, String(id),
+]
 
 /** The command that takes the person to this session. */
 export function opening({ pid, isBackground, job, cwd }: {

@@ -43,14 +43,14 @@ describe('streak', () => {
 
 const SMALL = { ...SIZES.small, down: 3 } as const
 
-test('every act is whole at every size', () => {
-  for (const size of [SIZES.small, SIZES.large].flatMap(s => [{ ...s, down: 2 }, { ...s, down: 3 }] as const)) {
-    for (const act of ACT_NAMES) {
-      for (let frame = 0; frame < lengthOf(act); frame += 13) {
-        const rows = picture({ act, foe: frame % 2 === 0 ? 'bug' : 'oni', frame }, size)
-        expect(rows.length).toBe(size.rows)
-        for (const row of rows) expect(row.reduce((n, run) => n + [...run.text].length, 0)).toBe(size.columns)
-      }
+// one test for each size: all of them in one take longer than a test may on a busy computer
+const EVERY = [SIZES.small, SIZES.large].flatMap(s => [{ ...s, down: 2 }, { ...s, down: 3 }] as const)
+for (const size of EVERY) test(`every act is whole at ${size.columns} by ${size.rows}, ${size.down} dots down`, () => {
+  for (const act of ACT_NAMES) {
+    for (let frame = 0; frame < lengthOf(act); frame += 13) {
+      const rows = picture({ act, foe: frame % 2 === 0 ? 'bug' : 'oni', frame }, size)
+      expect(rows.length).toBe(size.rows)
+      for (const row of rows) expect(row.reduce((n, run) => n + [...run.text].length, 0)).toBe(size.columns)
     }
   }
 })

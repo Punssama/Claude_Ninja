@@ -13,6 +13,7 @@ import {
 } from './hall'
 import { nameOf } from './hall/clans'
 import { openNow } from './hall/guests'
+import { goTo } from './alert'
 import { stopping } from './hall/stop'
 import type { Hand } from './touch'
 import { news } from './hall/deeds'
@@ -24,6 +25,7 @@ import { roomNow, seated, seatOf, STRIP } from './seat'
 import { has } from './taste'
 import type { Change } from './taste'
 import { dotsDown } from './terminal'
+import { openWar } from './war'
 import { outfitNow, seasonNow } from './today'
 
 const ROOM = { plugin: 'flow', key: 'room' } as const
@@ -65,8 +67,9 @@ const isLive = (open: Room) => open === 'hall' || open === 'prompt'
 // where the picture under it is, and vanish.
 let drawings = 0
 
-/** What the line under the hall is made of. */
-const stateOf = ({ claude, needs, used, startedAt, endedAt, helpers, windows, working, area, outside }: Hall) => ({ claude, needs, used, startedAt, endedAt, helpers, windows, working, area, outside })
+/** What the line under the hall is told: the state of things, without the names in the picture. */
+export const stateOf = ({ claude, needs, used, startedAt, endedAt, helpers, windows, working, area, outside, war }: Hall) =>
+  ({ claude, needs, used, startedAt, endedAt, helpers, windows, working, area, outside, ...(war ? { war } : {}) })
 
 /** A click on somebody or something in the hall. */
 async function clicked($: EngineInterface, column: number, row: number): Promise<void> {
@@ -74,11 +77,21 @@ async function clicked($: EngineInterface, column: number, row: number): Promise
   if (hit === null) return
   if ('door' in hit) showArea($)
   else if ('pet' in hit) await pet($, hit.pet)
-  // another window's ninja was clicked: the words for it are begun in the prompt box, where nothing stands yet
+  // another window's ninja was clicked: one that needs the person takes them there; for the others the words
+  // for it are begun in the prompt box, where nothing stands yet
+  else if (await answered($, hit.window)) return
   else if ((await $.prompt.read()).text === '') {
     await $.prompt.fill({ text: `/tell ${hit.window} `, mode: 'replace' })
     if ((await roomNow($)) !== 'prompt') $.ui.toast(`/tell ${hit.window} stands in your prompt: press Esc to write it.`)
   }
+}
+
+/** Goes to that window if it is waiting for the person, and says whether it went. */
+async function answered($: EngineInterface, window: number): Promise<boolean> {
+  if (!has(await recall($), 'alert')) return false
+  const { sessions, numbers } = await openNow($)
+  const session = sessions.find(s => numbers.get(s.id) === window)
+  return session?.status === 'waiting' && goTo($, session)
 }
 
 /** Ends the session whose ninja was put out of the door. */
@@ -131,6 +144,8 @@ async function handled($: EngineInterface, hand: Hand | null, over: string | nul
 export function gate(on: On): void {
   on('command.run', { command: DOJO }, async ($, e) => {
     const args = e.args.trim().normalize('NFC').toLowerCase()
+    const war = /^(?:war|chi[eế]n|戦|軍)(?:\s+([\s\S]*))?$/i.exec(e.args.trim().normalize('NFC'))
+    if (war !== null) return openWar($, war[1] ?? '')
     if (CLOSING.test(args)) {
       await $.ui.close({ id: DOJO })
       leaveHall()

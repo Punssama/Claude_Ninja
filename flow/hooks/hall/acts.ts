@@ -11,6 +11,7 @@ export type Kind = 'cushion' | 'desk' | 'stamp' | 'cabinet' | 'window' | 'bamboo
 /** A place to work at: where the ninja stands, between its feet. */
 export type Station = { kind: Kind; x: number; y: number }
 export type ActName = Busy | 'ponder' | 'scout' | 'hello' | 'roll' | 'target' | 'tumble' | 'cheer' | 'wait' | 'kata' | 'dummy' | 'tea' | 'sleep' | 'sweep' | 'stand'
+  | 'muster' | 'guard' // in a war
 
 const place = (pose: Pose, look: Look, x: number, y: number, z = y): Item => { const { sprite, dx, dy } = ninja(pose, look); return { sprite, x: Math.round(x + dx), y: Math.round(y + dy), z } }
 const wave = (f: number) => Math.floor(f / 2) % 4
@@ -232,6 +233,33 @@ const ACTS: Record<ActName, Act> = {
     draw: (f, look, { x, y }) => {
       const go = Math.round(Math.sin((f / 16) * Math.PI * 2) * 5)
       return [place({ hold: 'broom', right: [11 + (f % 4 < 2 ? 0 : 3), 0], left: [6, 1], legs: f % 4 < 2 ? 'one' : 'two', wave: wave(f), face: 'right' }, look, x + go, y), ...(f % 4 > 1 ? [floating(things.steam(f), x + 21 + go, y - 3, y + 1)] : [])]
+    },
+  },
+  /** A war begins: the general raises the sword. */
+  muster: {
+    length: 24,
+    draw: (f, look, { x, y }) => {
+      const isUp = f >= 6 && f < 20
+      const pose: Pose = f < 3 ? { left: [-3, 2], right: [4, 1] }
+        : isUp ? { legs: 'wide', eyes: 'wide', left: [-11, 2], right: [12, -9], sword: 82 }
+        : { left: [-6, 2], right: [12, 0], sword: f < 6 ? 30 : 60 }
+      const isLit = f >= 6 && f < 12
+      return [
+        place({ wave: f % 4, ...pose }, look, x, y),
+        ...(isLit ? [floating(things.spark(f), x + 15, y - 38, y + 2)] : []),
+      ]
+    },
+  },
+  /** Stands ready, the sword at its side, and looks about now and then. */
+  guard: {
+    length: 48,
+    draw: (f, look, { x, y }) => {
+      const pose: Pose = {
+        face: within(f, 24, 31) ? 'left' : within(f, 36, 43) ? 'right' : 'front',
+        eyes: f % 16 === 13 ? 'closed' : 'open',
+        left: [-10, 3], right: [12, 2], sword: 80, wave: wave(f),
+      }
+      return [place(pose, look, x, y)]
     },
   },
   stand: { length: 16, draw: (f, look, { x, y }) => [place({ wave: wave(f), eyes: f === 13 ? 'closed' : 'open' }, look, x, y)] },

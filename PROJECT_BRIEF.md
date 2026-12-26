@@ -1,0 +1,168 @@
+# Claude Ninja: tóm tắt dự án
+
+Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
+
+- **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
+- **Phiên bản:** 0.15.0 (`flow/.claude-plugin/plugin.json`). Đã thử với Claude Code 2.1.358 trên Linux + kitty.
+- **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
+
+## Cây thư mục
+
+```
+CLAUDE.md                 nhắc đọc file này
+PROJECT_BRIEF.md          file này
+README.md                 giới thiệu, cách cài, cách dùng
+install.sh, install.ps1   cài và gỡ (Linux/macOS, Windows)
+.claude-plugin/           marketplace.json: cài bằng /plugin install
+docs/                     video demo và ảnh chụp cho README
+extras/
+  statusline.cjs          in ra dashboard 5 dòng (mod chỉ tô màu và làm nó động)
+  samurai.json            theme màu
+scripts/settings.mjs      sửa settings.json, dùng chung cho hai script cài
+shell/                    hàm `dojo` và `claude --dojo` cho bash/zsh/PowerShell
+flow/                     MOD
+  .claude-plugin/plugin.json   tên, phiên bản
+  types/index.d.ts        mọi kiểu dữ liệu và mọi giá trị trong $.state
+  hooks/
+    hooks.json            trỏ tới register.tsx
+    register.tsx          cửa vào: nối mọi hook, màn hình chào, dashboard, prompt
+    mascots.tsx           nghe Claude làm gì (tool, turn, subagent), báo cho ninja và Dojo
+    doing.ts              lệnh hay tool nào ứng với cảnh diễn nào
+    taste.ts              danh sách công tắc và lựa chọn (thuần, không đụng engine)
+    choices.ts            đọc/ghi lựa chọn vào $.store
+    today.ts, season.ts   mùa và trang phục theo ngày
+    paint.ts, cells.ts, fold.ts, words.ts, terminal.ts, ticker.ts   tiện ích vẽ, chữ, đồng hồ
+
+    ninja.tsx             ninja lớn ở màn hình chào
+    stage.tsx, foot.tsx   ninja nhỏ, thú và phân thân cạnh ô nhập
+    weather.tsx           hoa, đom đóm, lá, tuyết rơi
+    rank.ts, tally.ts, stats.ts, bond.ts   cấp bậc, thành tích, chuỗi ngày, thân thiết với thú
+    mascot/               hình và cảnh diễn của ninja nhỏ, thú, trang phục
+
+    dashboard.tsx         biến chữ của statusline.cjs thành khung co giãn
+    live.ts               làm dashboard động (phi tiêu bay, thanh trượt, sóng màu)
+    warpaint.ts           dashboard khi có war
+    pulse.ts              đồng hồ của dashboard, chỉ chạy khi cần
+
+    gate.tsx              lệnh /dojo và trang của nó
+    dojo.tsx, dojo/       các phòng: thú, trang phục, mùa, thành tích, cài đặt; chữ của sảnh
+    seat.ts, arrive.ts    Dojo đứng ở đâu (toàn trang, cạnh chat, trên prompt), `claude --dojo`
+    touch.tsx             chuột trên tranh của sảnh
+    hall.ts               sảnh tập khi có người xem: đồng hồ, ai đang ở đó
+    hall/                 sảnh tập pixel art
+      show.ts             cắt tranh thành ô, chỉ gửi ô nào đổi
+      room.ts, yard.ts    phòng trong nhà, sân ngoài trời
+      camp.ts, campart.ts   doanh trại phủ lên phòng và sân khi có war, và hình của nó
+      cast.ts, acts.ts    ai đang ở đó, làm gì, từng động tác
+      ninja.ts, muster.ts   hình ninja, quân phục của tướng, lính, Metsuke
+      friends.ts, things.ts   thú, đồ vật
+      words.ts, font.ts   tên dưới chân, bảng trên tường, phông pixel
+      clans.ts, guests.ts, watch.ts, deeds.ts   các cửa sổ khác, đọc từ file của chúng
+      stop.ts, areas.ts, garden.ts, brush.ts, png.ts   dừng session, chỗ đứng, cảnh vườn, cọ vẽ, PNG
+
+    war.tsx               /dojo war: xuất quân, giới hạn, kết thúc
+    council.tsx, war/table.ts   bảng chọn trước trận
+    war/plan.ts           các plan và model/effort của từng vai
+    war/orders.ts         mệnh lệnh cho tướng, lính, Metsuke
+    war/aid.ts            gọi thêm tiến trình Claude, chặn tự mở Claude
+
+    plist.tsx, list.tsx, procs.ts   /plist
+    tell.tsx              /tell
+    alert.ts              gọi bạn khi session cần, và /go
+  viewer/                 lệnh `dojo` ngoài terminal, dùng lại hooks/hall
+  tests/                  test, chạy bằng `claude plugin test flow`
+```
+
+## Lệnh
+
+### Trong Claude Code
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| `/dojo` | Mở Dojo ở tab xem lần trước (Claude đang làm thì vào sảnh tập) |
+| `/dojo dojo`, `/dojo yard` | Sảnh tập, sân ngoài trời |
+| `/dojo dock`, `/dojo close` | Ghép Dojo cạnh ô prompt, cất đi |
+| `/dojo companions`, `outfit`, `season`, `scrolls`, `settings` | Các phòng còn lại |
+| `/dojo war [nhiệm vụ]` | Mở bảng xuất trận; đang có trận mà tướng nghỉ thì mở để sửa hoặc rút quân |
+| `/dojo war off` | Kết thúc trận, lúc nào cũng được |
+| `/plist` | Mọi session Claude Code trên máy: mở hoặc dừng |
+| `/tell <số> <lời nhắn>` | Nhắn cho Claude ở cửa sổ khác |
+| `/go [số]` | Nhảy tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
+
+### Ở terminal
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| `claude --dojo` | Mở Claude với Dojo ghép cạnh |
+| `dojo` | Sảnh tập ở cửa sổ riêng, gom mọi session (cần kitty hoặc Ghostty) |
+| `./install.sh`, `install.ps1` | Cài, cập nhật; `--uninstall` để gỡ |
+
+### Phím
+
+- **Trong Dojo:** `1` đến `6` đổi tab, mũi tên hoặc `hjkl` để chọn, `Enter` chọn, `t` đổi ánh sáng, `y` ra sân, `Esc` đóng; giữ chuột kéo ninja ra cửa để dừng session đó.
+- **Bảng war:** mũi tên để chọn và đổi, `Enter` xuất trận hoặc áp dụng, `x` hai lần rút quân, `Esc` đóng.
+- **`/plist`:** `Enter` mở, `k` hai lần dừng, `r` đọc lại.
+
+## Chức năng
+
+| Phần | Mô tả |
+| --- | --- |
+| Màn hình chào | Ninja lớn, cấp bậc, chuỗi ngày, lịch 14 ngày, tục ngữ |
+| Ninja nhỏ | Diễn theo việc Claude làm; subagent là phân thân; biến mất khi bạn cuộn lên đọc |
+| Thú đồng hành | Tối đa 3 trong 7 con, thân thiết dần |
+| Dojo | Một sảnh chung cho mọi cửa sổ, mỗi cửa sổ một số và một màu; đông thì ra sân; theo mùa và giờ thật |
+| Dashboard | Giới hạn 5 giờ, context, giới hạn tuần, model, việc đang làm, chi phí; có chuyển động |
+| Quản lý session | `/plist`, kéo ninja ra cửa |
+| Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài; bấm để nhảy tới |
+| War | Claude là tướng, chia việc cho lính (subagent), Metsuke duyệt, tướng báo cáo |
+| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số; hết trận thì về như cũ |
+| Lặt vặt | Theme Samurai, thời tiết, chữ chờ, vạch đỏ ở prompt, tiêu đề khối code |
+
+### War
+
+- **Vai:** General (session chính), Metsuke (duyệt, không sửa gì, có thể tắt), Soldiers (số tối đa cùng lúc).
+- **Plan:** 忍 Shinobi (`eco`), 侍 Samurai (`medium`), 鬼 Oni (`max`) chọn sẵn model và effort; Advanced (`advanced`) tự chỉnh từng vai. Trong ngoặc là id được lưu, đừng đổi.
+- **Ground:** chung một thư mục (mặc định) hoặc mỗi lính một git worktree.
+- Một trận là một nhiệm vụ: tướng báo cáo xong thì trận tự tắt.
+- Chỉ sửa được trận khi đang nghỉ: chưa giao nhiệm vụ, hoặc tướng đã dừng.
+- Muốn gọi thêm tiến trình Claude, tướng phải hỏi người dùng trước.
+
+Giao diện khi có war đi từ một chỗ: `showWar` trong `war.tsx` ghi `warSight` (`$.state`, cho dashboard) và `news.war` (cho Dojo) mỗi khi trận đổi. War của cửa sổ khác thì `hall/watch.ts` suy ra từ loại subagent trong file của nó.
+
+### Công tắc (`/dojo settings`)
+
+Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, Call me, Talk, Toasts, Weather, Dashboard, Dashboard motion, Spinner words, Example prompts, Prompt edge, Code headers, War look, Samurai colors.
+
+## Quy tắc đã chốt
+
+1. Mọi thứ thêm vào Claude Code gốc phải có công tắc trong Settings. Thêm công tắc: `Feature` trong `types/index.d.ts`, `FEATURES` trong `hooks/taste.ts`, `SWITCHES` trong `hooks/dojo/rooms.ts`, số đếm trong `tests/dojo.test.tsx`.
+2. Phòng Dojo luôn là 560×290 điểm ảnh (cao tới 580). Đổi cỡ cửa sổ chỉ đổi cỡ tranh, không đổi chi tiết.
+3. Dojo nằm trong nền: đo lại CPU sau khi sửa nó. Thứ động phải ít và lặp ngắn, vì mỗi ô tranh đổi là một PNG mới.
+4. Chữ trên tranh vẽ bằng phông pixel; chữ của terminal đè lên tranh sẽ có nền đen.
+5. Giao diện chữ tiếng Anh, tên gọi thống nhất là "Dojo". Hàng Metsuke nằm ngay dưới General.
+6. Dòng code mới tối đa 102 cột, không dấu chấm phẩy, nháy đơn; comment nói lý do.
+7. Repo công khai: không để email, đường dẫn riêng hay khóa trong file và commit. Chỉ commit, push khi được yêu cầu.
+
+## Cách làm một tính năng
+
+1. Làm trong repo này, **không sửa trực tiếp `~/.claude/skills/flow`**: phiên đang mở sẽ nạp bản dở dang.
+2. Tăng `version` trong `plugin.json`, viết test.
+3. Kiểm tra: `claude plugin validate flow` (cả kiểu dữ liệu) và `claude plugin test flow`.
+4. Thử trong cửa sổ thật với một `HOME` riêng, ở cỡ 93×41 và 171×41.
+5. Sao lưu bản đang cài, rồi chép sang một lượt: `rsync -a --delete --exclude .claude-plugin/types --exclude .claude-plugin/tsconfig.json flow/ ~/.claude/skills/flow/`
+6. Cập nhật file này.
+
+## Giới hạn của Claude Code đã gặp (2.1.358)
+
+- `prompt.submit`, `session.start`, `ui.close` chỉ móc được một lần khi không có matcher: gom vào `register.tsx`.
+- `session.state` báo `busy` cả khi một lệnh `/` đang chạy: muốn biết Claude có đang làm thì dùng `turn.start` và `turn.complete`.
+- Chữ một lệnh trả về giữa lượt chỉ hiện khi hết lượt; toast hiện ngay (nhưng bị trang toàn màn hình che).
+- Loại subagent đăng ký giữa lượt chỉ gọi được từ lượt sau.
+- Sau khi nạp lại, biến của module mất, `$.state` còn (có thể do bản cũ ghi): đọc cẩn thận.
+- Client đang mở được gọi một lần với props cũ sau khi nạp lại; đổi hình dạng props thì đổi `key`.
+- StatusLine chỉ chứa Box, Text, Link, không có Client.
+- Client tự vẽ thì xóa cả vùng của nó, kể cả tranh bên dưới.
+- `surface.post` mỗi khung hình chỉ giao một tin, tin sau đè tin trước: luôn gửi trọn trạng thái.
+- `$.prompt.submit` từ chối chữ bắt đầu bằng `/`: dùng `$.command.run`.
+- Worktree của subagent tạo từ `origin/<nhánh chính>`, không phải từ HEAD.
+- JetBrainsMono Nerd Font Mono thiếu nhiều ký hiệu nhỏ: chỉ dùng ký tự đã có trong code.

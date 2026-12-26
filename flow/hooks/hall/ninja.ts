@@ -4,9 +4,11 @@ import type { Legend, Picture, Sprite } from './brush'
 import { inkOf } from '../mascot/canvas'
 import { dyeOf } from '../mascot/outfits'
 import type { OutfitName } from '../mascot/outfits'
+import type { WarPart } from '../../types'
+import { banner, coat, dropped, hat, plates, sash, shaded, warInksOf } from './muster'
 
 /** Who wears it: somebody of flesh, or a shadow. */
-export type Look = { outfit: OutfitName; isShadow: boolean; isKin?: true }
+export type Look = { outfit: OutfitName; isShadow: boolean; isKin?: true; /** What it is in a war, and dressed as. */ part?: WarPart }
 type Hand = readonly [number, number]
 export type Pose = {
   face?: 'front' | 'left' | 'right' | 'back'
@@ -27,7 +29,8 @@ export type Pose = {
 /** A picture and where it goes from the spot between the feet. */
 export type Figure = { sprite: Sprite; dx: number; dy: number }
 
-const WIDE = 64, HIGH = 52, MIDDLE = 32, FLOOR = 42
+// room for a banner over the head, and for a hat that lies beside
+const WIDE = 92, HIGH = 56, MIDDLE = 46, FLOOR = 46
 const EDGE = 0x120c12
 
 const HEAD = [
@@ -106,27 +109,43 @@ export function ninja(pose: Pose, look: Look): Figure {
   const known = drawn.get(name)
   if (known) return known
   const { face = 'front', eyes = 'open', legs = 'stand', dip = 0, left, right, wave = 0, sword, hold, isLying = false } = pose
-  const c = inksOf(look), on = picture(WIDE, HIGH), limbs = LEGS[legs]
+  const { part } = look, edge = look.isShadow ? 0x1b1d48 : EDGE
+  const c = inksOf(look), w = warInksOf(look, c), on = picture(WIDE, HIGH), limbs = LEGS[legs]
   const x = MIDDLE - 10, foot = FLOOR - limbs.length
   const top = foot - HEAD.length - BODY.length + dip + (legs === 'sit' ? 1 : 0), chest = top + HEAD.length
   const side = face === 'left' ? -1 : face === 'right' ? 1 : 0
+  // who fell has lost what was on the head
+  const isHatted = part !== undefined && !isLying
+  if (part === 'soldier' && isHatted && face !== 'back') {
+    banner(on, side < 0 ? x + 16 : x + 3, top - 17, chest + 2, side < 0 ? 1 : -1, wave, w, edge)
+  }
   if (face !== 'back') tails(on, side > 0 ? x + 1 : x + 18, top + 4, side > 0 ? -1 : 1, wave, c)
   letters(on, face === 'left' ? limbs.map(row => [...row.padEnd(20, '.')].reverse().join('')) : limbs, face === 'left' && legs === 'kick' ? x - 4 : x, foot, c)
   letters(on, BODY.slice(0, BODY.length), x, chest, c)
-  letters(on, face === 'back' ? BACK : HEAD, x, top, c)
+  if (part === 'general') coat(on, x, chest, face === 'back', w)
+  if (part === 'metsuke') sash(on, x, chest, w)
+  // under the straw hat it is dark, and only the eyes are to be seen
+  const isDark = part === 'metsuke' && isHatted
+  letters(on, face === 'back' ? BACK : HEAD, x, top, isDark ? shaded(c) : c)
   if (face !== 'back') {
     const plate = x + 7 + side * 3
     letters(on, PLATE, plate, top + 4, c)
-    const eye = c.e as number
+    const eye = (isDark ? w.Y : c.e) as number
     for (const [i, ex] of [x + 5 + side * 3, x + 13 + side * 3].entries()) {
       const ey = top + 8
       if (eyes === 'closed') rect(on, ex - 1, ey + 1, 4, 1, eye)
       else if (eyes === 'happy') { dot(on, ex - 1, ey + 1, eye); rect(on, ex, ey, 2, 1, eye); dot(on, ex + 2, ey + 1, eye) }
       else if (eyes === 'dizzy') { dot(on, ex - 1, ey - 1, eye); dot(on, ex + 1, ey - 1, eye); dot(on, ex, ey, eye); dot(on, ex - 1, ey + 1, eye); dot(on, ex + 1, ey + 1, eye) }
-      else if (eyes === 'down') { rect(on, ex, ey + 1, 2, 2, eye); rect(on, ex - (i === 0 ? 1 : 0), ey, 3, 1, c.O as number) }
+      else if (eyes === 'down') { rect(on, ex, ey + 1, 2, 2, eye); rect(on, ex - (i === 0 ? 1 : 0), ey, 3, 1, (isDark ? eye : c.O) as number) }
       else rect(on, ex, ey - (eyes === 'wide' ? 1 : 0), 2, eyes === 'wide' ? 4 : 3, eye)
     }
   } else { rect(on, x + 8, top + 8, 2, 6 + (wave & 1), c.r as number); rect(on, x + 10, top + 8, 2, 4 + ((wave >> 1) & 1), c.R as number) }
+  if (isHatted) {
+    hat(on, part, x, top, face, w, edge)
+    if (part === 'soldier' && face === 'back') {
+      banner(on, x + 14, top - 17, chest + 4, 1, wave, w, edge)
+    }
+  }
   const shoulder = chest + 1
   if (left) arm(on, x + 2, shoulder, MIDDLE + left[0], shoulder + left[1], c)
   else { rect(on, x - 1, shoulder, 2, 3, c.o as number); rect(on, x - 1, shoulder + 3, 2, 1, c.O as number) }
@@ -134,12 +153,15 @@ export function ninja(pose: Pose, look: Look): Figure {
   if (right) arm(on, x + 17, shoulder, MIDDLE + right[0], shoulder + right[1], c)
   else { rect(on, x + 19, shoulder, 2, 3, c.O as number); rect(on, x + 19, shoulder + 3, 2, 1, c.f as number) }
   if (hold && right) { const art = HELD[hold], at = MIDDLE + right[0], up = shoulder + right[1]; letters(on, art, at - (hold === 'broom' ? 3 : 1), hold === 'broom' ? up - 4 : hold === 'scroll' ? up - 4 : up - art.length, c) }
+  if (part === 'general') plates(on, x, shoulder - 1, w, edge)
   let figure: Picture = on
   if (isLying) { // upside down, its legs in the air
     figure = picture(WIDE, HIGH)
     for (let r = 0; r < HIGH; r++) figure.pixels.set(on.pixels.subarray(r * WIDE, (r + 1) * WIDE), (HIGH - 1 - r) * WIDE)
+    // the hat lies beside it, on the floor its head is on
+    if (part) dropped(figure, part, x - 27, HIGH - 1 - top, w, edge)
   }
-  figure = edged(figure, look.isShadow ? 0x1b1d48 : EDGE)
+  figure = edged(figure, edge)
   // cut to what is there
   let x0 = figure.width, y0 = figure.height, x1 = 0, y1 = 0
   for (let r = 0; r < figure.height; r++) for (let q = 0; q < figure.width; q++) if (figure.pixels[r * figure.width + q] !== NONE) { x0 = Math.min(x0, q); x1 = Math.max(x1, q); y0 = Math.min(y0, r); y1 = Math.max(y1, r) }

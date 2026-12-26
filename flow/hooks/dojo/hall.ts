@@ -14,10 +14,29 @@ const SLATE = '#2a1a16' // as the board is painted, so that its words sit on it
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const span = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s` }
 /** The line under the hall. */
-export function standing({ claude, needs, used, startedAt, endedAt, helpers, windows = 1, working = 0, area = 0, outside = 0 }: Pick<Hall, 'claude' | 'needs' | 'used' | 'startedAt' | 'endedAt' | 'helpers'> & Partial<Pick<Hall, 'windows' | 'working' | 'area' | 'outside'>>, now: number, isEven: boolean): { text: string; color: string } {
+export function standing({ claude, needs, used, startedAt, endedAt, helpers, windows = 1, working = 0, area = 0, outside = 0, war }: Pick<Hall, 'claude' | 'needs' | 'used' | 'startedAt' | 'endedAt' | 'helpers'> & Partial<Pick<Hall, 'windows' | 'working' | 'area' | 'outside' | 'war'>>, now: number, isEven: boolean): { text: string; color: string } {
   const many = windows > 1
   const where = area > 0 ? ['you are in the yard'] : outside > 0 ? [`${outside} in the yard`] : []
   const around = [...(helpers > 0 ? [count(helpers, 'clone')] : []), ...(many ? [count(windows, 'window')] : []), ...where]
+  if (war) {
+    const others = helpers - war.soldiers - war.metsuke
+    const told = (color: string, ...said: string[]) => ({ text: said.join(' · '), color })
+    const force = [
+      ...(war.soldiers > 0 ? [`${count(war.soldiers, 'soldier')} out`] : []),
+      ...(war.metsuke > 0 ? ['metsuke at work'] : []),
+      ...(others > 0 ? [count(others, 'clone')] : []),
+    ]
+    if (needs !== null) return told(TONES.amber, many ? `? ${needs}` : `? The general needs you: ${needs}`)
+    if (claude === 'working') {
+      const busy = many ? [`${working} of ${windows} windows working`] : []
+      const head = `${isEven ? '✶' : '⋆'} At war`
+      const work = [span(now - startedAt), count(used, 'tool')]
+      return told(TONES.gold, head, ...busy, ...force, ...work, ...where)
+    }
+    const ready = war.isArmed ? 'the general waits for the task' : 'the general stands ready'
+    const rest = [...(force.length > 0 ? force : [ready]), ...(many ? [count(windows, 'window')] : [])]
+    return told(TONES.gold, '✶ At war', ...rest, ...where)
+  }
   if (needs !== null) return { text: many ? `? ${needs}` : `? Claude needs you: ${needs}`, color: TONES.amber }
   if (claude === 'working') return { text: [`${isEven ? '✶' : '⋆'} ${many ? `${working} of ${windows} windows working` : 'Claude is working'}`, span(now - startedAt), count(used, 'tool'), ...around.filter(a => !many || !a.endsWith('windows'))].join(' · '), color: TONES.gold }
   if (helpers > 0) return { text: [`✶ ${count(helpers, 'clone')} still at work`, ...around.slice(1)].join(' · '), color: TONES.violet }
@@ -43,6 +62,7 @@ export function plates({ board, lines }: Hall): Plate[] {
 
 const SCENES: Record<string, WorkName> = {
   read: 'read', search: 'search', scout: 'search', cut: 'cut', seal: 'seal', crane: 'crane', stamp: 'stamp', fan: 'fan', roll: 'roll', target: 'target', tumble: 'tumble', cheer: 'cheer', wait: 'wave', hello: 'wave', kata: 'fan', dummy: 'cut', tea: 'tea', sleep: 'tea', think: 'tea', ponder: 'tea',
+  muster: 'cheer', guard: 'cut',
 }
 const CARD = { columns: 26, rows: 7 }
 /** Everybody on a card of their own, as the small ninja on the prompt acts it out. */

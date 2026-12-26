@@ -11,10 +11,11 @@ import { doorOf, nextArea } from '../hooks/hall/areas'
 import {
   advance, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
 } from '../hooks/hall/cast'
+import { atWar } from '../hooks/hall/clans'
 import type { Clan } from '../hooks/hall/clans'
 import { hourOf } from '../hooks/hall/garden'
 import type { Hour } from '../hooks/hall/garden'
-import { build, put } from '../hooks/hall/show'
+import { build, isSamePlace, put } from '../hooks/hall/show'
 import type { Show } from '../hooks/hall/show'
 import { tags, words } from '../hooks/hall/words'
 import { SEASONS, seasonOf } from '../hooks/season'
@@ -162,11 +163,14 @@ function frame(steps: number): void {
     return
   }
   const hour = light ?? hourOf(new Date().getHours()), size = { columns, rows, cell }
+  on.isWarShown = has(choices, 'war')
+  const isWar = on.isWarShown && atWar(clans)
   let out = ''
-  const isReshaped = show === null || show.hour !== hour || show.season !== season() || JSON.stringify(show.region) !== JSON.stringify(size)
+  const isReshaped = show === null || show.hour !== hour || show.season !== season() || show.isWar !== isWar || JSON.stringify(show.region) !== JSON.stringify(size)
   if (isReshaped || isDirty || show?.area !== view) {
-    show = build(size, hour, season(), view)
-    if (isReshaped) resettle(on, show)
+    const isMoved = !isSamePlace(size, show)
+    show = build(size, hour, season(), view, isWar, show)
+    if (isMoved) resettle(on, show)
     put(show, scene(on, show), tags(on, show, clans, now, pointed))
     out += '\x1b[2J' // takes the old pictures and words with it
     out += show.tiles.map(picture).join('')

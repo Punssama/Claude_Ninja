@@ -11,13 +11,14 @@ import {
   advance, calm, carry, cast, grabbed, greet, lift, please, putDown, resettle, scene, touched,
 } from './hall/cast'
 import type { Cast } from './hall/cast'
+import { atWar } from './hall/clans'
 import type { Clan } from './hall/clans'
 import { news } from './hall/deeds'
 import { hourOf } from './hall/garden'
 import type { Hour } from './hall/garden'
 import { clansNow } from './hall/guests'
 import { plan } from './hall/room'
-import { build, put, ROOM } from './hall/show'
+import { build, isSamePlace, put, ROOM } from './hall/show'
 import type { Show, Size } from './hall/show'
 import { notice, tags, words } from './hall/words'
 import { yardPlan } from './hall/yard'
@@ -70,16 +71,19 @@ export async function hallNow($: EngineInterface, columns: number, rows: number)
   const size: Size = { columns, rows, cell }, hour = light ?? hourOf(new Date(await $.clock.now()).getHours())
   const picked = await picks($)
   const season = picked === null || picked.season === 'auto' || picked.season === 'off' ? await seasonNow($) : picked.season
-  const fits = (s: Show) => JSON.stringify(s.region) === JSON.stringify(size) && s.hour === hour && s.season === season
+  const isWar = on.isWarShown && atWar(clans)
+  const fits = (s: Show) => isSamePlace(size, s) && s.hour === hour && s.season === season && s.isWar === isWar
   const isReshaped = show === null || !fits(show)
   if (isReshaped || show?.area !== view) {
+    // another light or a war changes the look alone, and calls nobody away from where they are
+    const isMoved = !isSamePlace(size, show)
     if (isReshaped) built.clear()
     const kind = view === 0 ? 0 : 1
     let next = built.get(kind)
-    if (next === undefined) built.set(kind, (next = build(size, hour, season, view)))
+    if (next === undefined) built.set(kind, (next = build(size, hour, season, view, isWar, show)))
     next.area = view // the yards after the first share its picture
     show = next
-    if (isReshaped) resettle(on, show)
+    if (isMoved) resettle(on, show)
     put(show, scene(on, show), labelled(show))
   }
   // what was last said may be of the place just left
@@ -101,7 +105,7 @@ const unseen = { size: UNSEEN, scale: { x: 1, y: 1 }, area: 0, plan: indoors, pl
 
 async function look($: EngineInterface): Promise<void> {
   const picked = await picks($)
-  if (picked !== null) { outfit = await outfitNow($, picked); pets = has(picked, 'pets') ? picked.pets : [] }
+  if (picked !== null) { outfit = await outfitNow($, picked); pets = has(picked, 'pets') ? picked.pets : []; on.isWarShown = has(picked, 'war') }
   isAway = (await read($, FOCUS)) === 'blurred'
   if (show !== null && light === null && show.hour !== hourOf(new Date(await $.clock.now()).getHours())) $.ui.invalidate('ui.render')
 }
@@ -109,6 +113,8 @@ async function follow($: EngineInterface): Promise<void> {
   if (isFollowing) return
   isFollowing = true
   try { clans = await clansNow($) } catch { clans = [ALONE] } finally { isFollowing = false }
+  // the hall is dressed for a war, or that is taken down again
+  if (show !== null && show.isWar !== (on.isWarShown && atWar(clans))) $.ui.invalidate('ui.render')
 }
 
 async function tell($: EngineInterface): Promise<void> {

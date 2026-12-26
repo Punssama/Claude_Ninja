@@ -17,6 +17,9 @@ export function outfitOf(number: number, picked: OutfitName): OutfitName {
   return left[(number - 2) % left.length] as OutfitName
 }
 
+/** Whether the dojo is at war: one window of all is enough. */
+export const atWar = (clans: readonly Clan[]): boolean => clans.some(c => c.news.war !== null)
+
 export const nameOf = ({ title, folder }: Pick<Session, 'title' | 'folder'>): string => title || folder
 
 /** A window keeps the number it first had, and no other is given it later, so that "2" never comes to mean another. */

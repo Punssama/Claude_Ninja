@@ -1,10 +1,13 @@
 // What makes the dashboard move: a throwing star flies round its frame while Claude works, meters glide to
 // a new value, what changed glows, and a finished turn sends a wave through it. It only recolors what
 // statusline.cjs drew, and at rest leaves it as it is. All times are frames of its clock, see `FRAME_MS`.
-import type { OutfitName } from '../types'
+import type { OutfitName, WarSight } from '../types'
 import type { Cell } from './dashboard'
 import { OUTFITS } from './mascot/outfits'
 import { C, gradient, mix } from './paint'
+import { badge, blades, calm, hearWar, JOLT, lacquer } from './warpaint'
+import { inkAt, pieceAt, shareAt, TRAIL } from './warpaint'
+import type { WarMemory } from './warpaint'
 
 export const FRAME_MS = 150
 const FRAME = '#696e96', FAINT = '#9399b2', AMBER = '#fab387', RED = '#f38ba8' // as statusline.cjs paints them
@@ -26,6 +29,8 @@ export type Now = {
   outfit: OutfitName
   /** Milliseconds, for the seconds of the task. */
   time: number
+  /** The war that is on, if it is to be seen; see `warpaint`. */
+  war?: WarSight | null
 }
 export type Memory = {
   shape: string
@@ -41,8 +46,9 @@ export type Memory = {
   wave: { from: number; color: string } | null
   scaredAt: number
   startedAt: number
+  war: WarMemory
 }
-export const fresh = (): Memory => ({ shape: '', isFirst: true, rows: [], frame: -1, isWorking: false, cheers: 0, scares: 0, glow: new Map(), knobs: new Map(), wave: null, scaredAt: -99, startedAt: 0 })
+export const fresh = (): Memory => ({ shape: '', isFirst: true, rows: [], frame: -1, isWorking: false, cheers: 0, scares: 0, glow: new Map(), knobs: new Map(), wave: null, scaredAt: -99, startedAt: 0, war: calm() })
 
 const noise = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v) }
 const isTrack = (cell: Cell | undefined) => cell !== undefined && cell.ch !== '' && '━●─'.includes(cell.ch)
@@ -120,21 +126,27 @@ function hear(memory: Memory, drawn: Row[], now: Now, still: (r: number, c: numb
 
 /** The dashboard as it looks at this moment. */
 export function live(drawn: Row[], memory: Memory, now: Now): Row[] {
-  const { frame, isMoving, isWorking } = now
+  const { frame, isMoving, isWorking, war = null } = now
   const top = drawn[0] ?? [], details = drawn.length - 2
   const right = top.findIndex(c => c.ch === '╮'), second = top.findIndex(c => c.ch === '┬')
   const sideFrom = top.findIndex((c, i) => i > 0 && c.ch === '╭')
   if (right < 0 || second < 0) return drawn
   const place = task(drawn[details] ?? [], second + 1, right)
   hear(memory, drawn, now, (r, c) => r === details && c > second && c < place.until)
+  hearWar(memory.war, war, frame, isMoving)
   const gone = memory.frame < 0 ? 1 : Math.max(0, Math.min(8, frame - memory.frame))
   memory.frame = frame
 
   const base = now.outfit === 'shadow' ? FRAME : mix(FRAME, OUTFITS[now.outfit].swatch, 0.25)
-  const rows = drawn.map(row => row.map(cell => (cell.color === FRAME ? { ...cell, color: base } : cell)))
+  const rows = drawn.map(row => row.map(cell => (cell.color === FRAME ? { ...cell, color: war === null ? base : lacquer(cell.ch) } : cell)))
   const line = rows[details] ?? [], meters = rows[1] ?? []
   if (isWorking) tick(line, place, memory, now.time)
-  if (now.clones > 0) {
+  if (war !== null) {
+    // its soldiers are helpers too, so it stands where they are counted in peace
+    const signs = badge(war, place.until - place.to - 6)
+    const glow = isMoving ? 1 - (frame - memory.war.glowsFrom) / GLOW : 0
+    signs?.forEach((cell, i) => { line[place.to + 3 + i] = tinted(cell, WHITE, glow) })
+  } else if (now.clones > 0) {
     const words = [...'影'].flatMap(ch => [ch, '']).concat([...` ${now.clones}`])
     if (place.to + 3 + words.length + 3 <= place.until) words.forEach((ch, i) => { line[place.to + 3 + i] = { ch, color: VIOLET, bold: true } })
   }
@@ -176,16 +188,34 @@ export function live(drawn: Row[], memory: Memory, now: Now): Row[] {
   const jolt = 1 - (frame - memory.scaredAt) / 8
   const middle = right / 2
   const reach = memory.wave === null ? -1 : (frame - memory.wave.from) * 7
-  if (jolt > 0 || reach >= 0) rows.forEach((row, r) => row.forEach((_, c) => {
+  const surge = memory.war.wave
+  const spread = surge === null ? -1 : (frame - surge.from) * 7
+  if (jolt > 0 || reach >= 0 || spread >= 0) rows.forEach((row, r) => row.forEach((_, c) => {
     if (!isFrame(r, c)) return
-    paint(r, c, '#ff5c57', jolt)
+    paint(r, c, war === null ? '#ff5c57' : JOLT, jolt)
     if (reach >= 0) paint(r, c, memory.wave?.color ?? C.gold, 1 - Math.abs(Math.abs(c - middle) - reach) / 12)
+    if (surge !== null) paint(r, c, surge.color, 1.5 - Math.abs(Math.abs(c - middle) - spread) / 8)
   }))
   if (reach > top.length + 12) memory.wave = null
+  if (spread > top.length + 12) memory.war.wave = null
   if (!isWorking) return rows
 
   const flights = [round(0, right, rows.length), ...(sideFrom > 0 ? [round(sideFrom, top.length - 1, rows.length)] : [])]
-  for (const path of flights) for (const start of path === flights[0] ? [0, path.length / 2] : [0]) {
+  if (war !== null) for (const path of flights) {
+    // the side panel has only a light, so that the blades can be counted
+    const isMain = path === flights[0]
+    for (const start of isMain ? blades(war, path.length) : [0]) {
+      const head = Math.floor(frame * SPEED + start) % path.length
+      for (let d = TRAIL; d >= 0; d--) {
+        const [r, c] = path[(head - d + path.length) % path.length] ?? [0, 0]
+        paint(r, c, inkAt(d), shareAt(d))
+        const piece = isMain && drawn[r]?.[c]?.ch === '─' ? pieceAt(d, r === 0) : null
+        const cell = rows[r]?.[c]
+        if (piece !== null && cell) (rows[r] as Row)[c] = { ...cell, ch: piece }
+      }
+    }
+  }
+  else for (const path of flights) for (const start of path === flights[0] ? [0, path.length / 2] : [0]) {
     const head = Math.floor(frame * SPEED + start) % path.length
     for (let d = TAIL; d >= 0; d--) {
       const [r, c] = path[(head - d + path.length) % path.length] ?? [0, 0]

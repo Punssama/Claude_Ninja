@@ -18,6 +18,8 @@ Video 85 giây, không tiếng, quay một phiên demo với dữ liệu và câ
 | Thú đồng hành | Tối đa 3 con trong 7 con: đệ tử, cáo, shiba, mèo, cóc, cú, rồng |
 | Dojo (`/dojo`) | Một sảnh tập pixel art và sân ngoài trời theo mùa cho mọi cửa sổ Claude đang mở, phòng chọn thú, trang phục, mùa, thành tích và cài đặt |
 | Quản lý session | `/plist` liệt kê mọi session Claude Code trên máy để mở hoặc dừng; kéo ninja ra cửa Dojo cũng dừng được |
+| War (`/dojo war`) | Claude làm tướng, chia việc cho các subagent làm lính, một Metsuke soát lại rồi tướng báo cáo. Trong lúc đó Dojo thành doanh trại và dashboard đổi sang màu trận |
+| Gọi bạn | Session nào cần bạn trả lời, hoặc vừa xong việc dài, thì gửi thông báo; bấm vào hoặc gõ `/go` là tới đúng cửa sổ (mới làm được trên Hyprland) |
 | Dashboard | Giới hạn 5 giờ, context, giới hạn tuần, model, việc đang làm, chi phí |
 | Lặt vặt | Màu Samurai, hoa/đom đóm/lá/tuyết rơi theo mùa, chữ chờ theo phong cách võ đường, vạch đỏ ở prompt của bạn, tiêu đề cho khối code |
 
@@ -101,7 +103,10 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | `/dojo season` | Chọn thứ rơi ngoài cửa sổ |
 | `/dojo scrolls` | Cuộn thành tích |
 | `/dojo settings` | Bật/tắt từng phần |
+| `/dojo war [nhiệm vụ]` | Mở bảng xuất trận. Đang có trận mà tướng nghỉ thì mở để sửa hoặc rút quân |
+| `/dojo war off` | Kết thúc trận |
 | `/plist` | Mọi session Claude Code đang chạy trên máy |
+| `/go [số]` | Tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
 | `/tell 2 <lời nhắn>` | Gửi lời nhắn cho Claude ở cửa sổ số 2. Gõ `/tell` không kèm gì để xem danh sách cửa sổ |
 
 ### Phím trong Dojo
@@ -159,6 +164,24 @@ Tắt giao diện đi (ví dụ với một session trong `claude agents`) thì 
 - Làm được ở `/dojo`, ở khung ghép cạnh ô prompt và ở lệnh `dojo`. Cần kitty hoặc Ghostty.
 - Không muốn có thì tắt **Drag to stop** trong Settings.
 
+## `/dojo war`: Claude làm tướng
+
+Với một việc lớn, gõ `/dojo war` rồi chọn đội hình, sau đó viết nhiệm vụ như bình thường. Claude ở cửa sổ này thành tướng: chia việc cho lính (subagent), gọi Metsuke soát lại, và là người duy nhất báo cáo cho bạn. Tướng báo cáo xong thì trận tự kết thúc.
+
+![Dojo và dashboard khi có trận](docs/screenshots/war.png)
+
+| Plan | Hợp với |
+| --- | --- |
+| 忍 Shinobi | Việc nhẹ, ít tốn hạn mức |
+| 侍 Samurai | Đa số việc |
+| 鬼 Oni | Dốc hết sức, chậm và tốn |
+| Advanced | Tự chọn model và effort cho từng vai |
+
+- Bạn đặt số lính tối đa cùng lúc, và chọn cả đội chung một thư mục hay mỗi lính một git worktree.
+- Tướng đang nghỉ (chưa có nhiệm vụ, hoặc bạn vừa bấm `Esc`) thì gõ lại `/dojo war` để sửa đội hình, nhấn `x` hai lần để rút quân.
+- Muốn gọi thêm một tiến trình Claude khác, tướng phải hỏi bạn trước.
+- Trong trận, Dojo treo màn và cờ, ninja mặc giáp theo vai, dashboard có khung đỏ, huy hiệu quân số và mỗi lính một thanh kiếm bay. Hết trận thì mọi thứ về như cũ. Không thích thì tắt **War look** trong Settings.
+
 ## `/plist`: mọi session trên máy
 
 Giống `/resume` nhưng cho cả máy: mọi session đang chạy ở bất kỳ thư mục nào, có cửa sổ hay chạy nền, đang làm hay đang nghỉ, câu bạn hỏi gần nhất và RAM đang chiếm.
@@ -189,6 +212,7 @@ Phần mở và dừng session (cả kéo thả) mới thử trên Linux với k
 | Companions | Ninja đứng một mình |
 | Hide to read | Ninja ở lại khi bạn cuộn lên đọc |
 | Drag to stop | Kéo ninja không dừng được session |
+| Call me | Không gọi khi session cần bạn |
 | Talk | Ninja không nói |
 | Toasts | Không thông báo lên cấp, thành tích |
 | Weather | Không có hoa, tuyết rơi |
@@ -198,6 +222,7 @@ Phần mở và dừng session (cả kéo thả) mới thử trên Linux với k
 | Example prompts | Gợi ý mặc định trong ô nhập |
 | Prompt edge | Không có vạch đỏ |
 | Code headers | Khối code như gốc |
+| War look | Dojo và dashboard giữ như thường khi có trận |
 | Samurai colors | Về theme `dark`. Bật lại thì mở `/theme`, chọn **Samurai** |
 
 Lệnh `/dojo` luôn còn, để bạn bật lại.
@@ -221,6 +246,8 @@ scripts/     phần sửa settings.json dùng chung cho hai script cài
 claude plugin validate flow
 claude plugin test flow
 ```
+
+Cây thư mục, danh sách chức năng và các quy tắc của dự án nằm trong [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
 
 Video và ảnh chụp trong README lấy từ các phiên demo với dữ liệu giả.
 

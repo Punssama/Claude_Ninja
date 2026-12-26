@@ -1,6 +1,6 @@
 // What Claude is doing, tool by tool, for whoever watches in the hall. It is only kept while this session
 // runs, and shown nowhere but in this window.
-import type { Busy } from '../../types'
+import type { Busy, Campaign, WarPart } from '../../types'
 
 export type Deed = {
   /** Counts up. */
@@ -18,6 +18,11 @@ export type Deed = {
   /** Whether tests ran, so that their success is worth a star. */
   isTest: boolean
 }
+/** A window's war, as the dojo sees it: the agents that are out for it, by their ids. */
+export type WarNews = {
+  stage: Campaign['stage']
+  parts: ReadonlyMap<string, Exclude<WarPart, 'general'>>
+}
 export type News = {
   deeds: Deed[]
   /** Who was sent out, and what for. */
@@ -31,9 +36,11 @@ export type News = {
   /** What Claude waits for from the person. */
   needs: string | null
   isRolling: boolean
+  /** Null while there is no war. */
+  war: WarNews | null
 }
 /** Nothing heard yet. */
-export const quiet = (): News => ({ deeds: [], helpers: new Map(), claude: 'idle', startedAt: 0, endedAt: 0, used: 0, needs: null, isRolling: false })
+export const quiet = (): News => ({ deeds: [], helpers: new Map(), claude: 'idle', startedAt: 0, endedAt: 0, used: 0, needs: null, isRolling: false, war: null })
 /** This session's own; what other windows do is kept in news of their own. */
 export const news: News = quiet()
 

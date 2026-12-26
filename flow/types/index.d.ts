@@ -27,7 +27,57 @@ export type Choices = {
 }
 
 /** A part this mod adds to Claude Code that can be switched off, leaving what Claude Code draws itself. */
-export type Feature = 'welcome' | 'ninja' | 'hide' | 'send' | 'pets' | 'toasts' | 'weather' | 'dashboard' | 'words' | 'hints' | 'edge' | 'code'
+export type Feature = 'welcome' | 'ninja' | 'hide' | 'send' | 'alert' | 'pets' | 'toasts' | 'weather' | 'dashboard' | 'words' | 'hints' | 'edge' | 'code' | 'war'
+
+/** Who picks the models and the efforts of a war: a ready plan, or the person, role by role. */
+export type WarMode = 'eco' | 'medium' | 'max' | 'advanced'
+/**
+ * What is settled at the table of `/dojo war`. A model goes by its short name; none is this window's
+ * own. The models and efforts in here are the person's own, used in `advanced` alone, and kept while
+ * another mode is on: ask `forces` in `hooks/war/plan.ts` who really fights.
+ */
+export type WarPlan = {
+  mode: WarMode
+  general: string
+  /** An effort is one of the five levels; none is this window's own. */
+  generalEffort: string
+  soldier: string
+  soldierEffort: string
+  /** The most soldiers at the same time. */
+  count: number
+  /** None: nobody but the general looks the work over. */
+  reviewer: string
+  reviewerEffort: string
+  /** Whether each soldier works in a git worktree of its own. */
+  isApart: boolean
+}
+/** Another Claude process called by the general, by the job Claude Code knows it as. */
+export type Aid = { job: string; name: string }
+/** A war: ready for its task, or under way. */
+export type Campaign = {
+  stage: 'armed' | 'fighting'
+  plan: WarPlan
+  aids: Aid[]
+  /** The plan as the general last heard it, where it was changed since. */
+  told?: WarPlan
+}
+/** What somebody in the dojo is in a war. */
+export type WarPart = 'general' | 'soldier' | 'metsuke'
+/** The war as the dashboard shows it. */
+export type WarSight = {
+  stage: Campaign['stage']
+  mode: WarMode
+  /** Soldiers that are out, and the most there may be. */
+  out: number
+  most: number
+  /** Whether there is a metsuke, and whether it is at work. */
+  hasMetsuke: boolean
+  isReviewed: boolean
+  /** Other Claude processes that were called. */
+  aids: number
+}
+/** `mission` is the task that was written behind `/dojo war`, if any. */
+export type WarTable = { plan: WarPlan; isGit: boolean; isDirty: boolean; mission?: string }
 
 /** One session on this machine, as `/plist` shows it. */
 export type Proc = {
@@ -65,6 +115,8 @@ export type Pulse = { frame: number; time: number; isMoving: boolean }
 export type Room = 'companions' | 'outfit' | 'season' | 'scrolls' | 'hall' | 'prompt' | 'settings'
 
 export type Tone = 'gold' | 'blue' | 'violet' | 'green' | 'amber' | 'red' | 'faint'
+/** Who is out for a war, or for the wars of several windows. */
+export type Force = { isArmed: boolean; soldiers: number; metsuke: number }
 /** What the training hall says about who is in it. Places are in columns and rows of the hall. */
 export type Hall = {
   /** Plates at the feet of those who are busy, `columns` wide; `more` shows while the pointer is on `spot`. */
@@ -90,6 +142,8 @@ export type Hall = {
   /** Which place the picture is of, 0 indoors, and how many train in a yard. */
   area: number
   outside: number
+  /** Only there while a war is on and to be seen. */
+  war?: Force
 }
 
 declare module 'claude-code' {
@@ -126,6 +180,11 @@ declare module 'claude-code' {
       /** Whether the dojo covers the window, so that nothing behind it needs to move. */
       isCovered: boolean
       listing: Listing
+      /** Null while there is no war. */
+      campaign: Campaign | null
+      table: WarTable
+      /** Null while there is no war. Whether it is to be shown is a choice, `war` among the features. */
+      warSight: WarSight | null
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
+import { alert } from './alert'
 import { welcome } from './arrive'
 import { C, gradient, mix } from './paint'
 import { count, dayOf, promptTimes } from './stats'
@@ -10,6 +11,7 @@ import { fold } from './fold'
 import { gate } from './gate'
 import { plist } from './plist'
 import { tell } from './tell'
+import { ordersFor, war, warNow } from './war'
 import { fresh, live } from './live'
 import { coveredNow, pulseNow } from './pulse'
 import { looks } from './choices'
@@ -71,6 +73,8 @@ export const register: Register = on => {
   mascots(on)
   gate(on)
   plist(on)
+  alert(on)
+  war(on)
 
   // The welcome: the ninja, the way to your next rank, the last two weeks, and a proverb for the day.
   on('ui.render', { component: 'Welcome' }, async ($, e, next) => {
@@ -174,7 +178,8 @@ export const register: Register = on => {
     }
     if (read.text !== exact) read = { text: exact, rows: rowsOf(exact) }
     const pulse = await pulseNow($)
-    const rows = live(read.rows, memory, { ...pulse, ...(await eventsNow($)), isWorking: e.props.isWorking, outfit: await outfitNow($, picked) })
+    const sight = has(picked, 'war') ? await warNow($) : null
+    const rows = live(read.rows, memory, { ...pulse, ...(await eventsNow($)), isWorking: e.props.isWorking, outfit: await outfitNow($, picked), war: sight })
     const drawn = dashboard($.ui.resolve(e), rows, columns, side, pulse.isMoving)
     if (drawn === null) return next(e)
     side = drawn.side
@@ -248,7 +253,8 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     sending($)
     if (e.origin?.kind === 'composer') await welcome($).catch(() => {}) // `claude --dojo` with a prompt
-    const result = await next(e)
+    const orders = await ordersFor($, e).catch(() => [])
+    const result = await next(orders.length === 0 ? e : { ...e, context: [...(e.context ?? []), ...orders] })
     if (e.origin?.kind !== 'composer' || e.command !== undefined) return result
     try {
       const { streak, today, total } = await readStats($)

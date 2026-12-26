@@ -1,7 +1,7 @@
 // Who is in the hall and what each of them is doing there. Every open window of Claude Code has its ninja
 // there, and it goes from place to place with every tool; when it needs more hands it has shadows, and every
 // helper it sent out is one too, dressed like it. Time is counted in steps, an eighth of a second each.
-import type { OutfitName, PetName } from '../../types'
+import type { OutfitName, PetName, WarPart } from '../../types'
 import { act, atRest, lengthOf, running } from './acts'
 import type { ActName, Kind, Station } from './acts'
 import { areaFor, doorOf, exitOf } from './areas'
@@ -12,6 +12,7 @@ import { friend } from './friends'
 import { LAND } from './garden'
 import type { Look } from './ninja'
 import type { Show } from './show'
+import { stir } from './camp'
 import { bubble, floating, glow, mote, puff, PUFFS, said, sign, standing } from './things'
 import type { Item } from './things'
 import type { Sprite } from './brush'
@@ -27,6 +28,7 @@ const FAR = 130 // from here on it goes through smoke
 const KEPT_OUT = 80 // steps for a session sent out to be gone, before it is let in again
 const HOLD = 20 // how far below the pointer its feet hang
 
+type Stage = NonNullable<News['war']>['stage'] | null
 export type Person = {
   id: string
   who: 'master' | 'copy' | 'helper'
@@ -62,12 +64,14 @@ export type Cast = {
   people: Person[]
   pets: Pet[]
   smoke: { x: number; y: number; since: number; isBlue: boolean; area: number }[]
-  /** Of each window: the last deed heard of, and what its Claude was at. */
-  of: Map<string, { heard: number; claude: News['claude'] }>
+  /** Of each window: the last deed heard of, what its Claude was at, and how its war stood. */
+  of: Map<string, { heard: number; claude: News['claude']; war: Stage }>
   /** Whether somebody has just looked in. */
   isFresh: boolean
   fellAt: number
   isCalm: boolean
+  /** Whether a war is to be seen here: the person can switch that off. */
+  isWarShown: boolean
   random: () => number
   /** The window's ninja that the pointer holds, and whether it is held over the way out. */
   carried: { id: string; isOver: boolean } | null
@@ -85,7 +89,7 @@ const SPARE: readonly Kind[] = ['floor', 'circle', 'post', 'dummy', 'bamboo']
 /** Where the ninja stands at a place, from the middle of it. */
 const FEET: Partial<Record<ActName, readonly [number, number]>> = { cut: [-6, 0], read: [0, -5], stamp: [0, -5], tea: [-27, 0], target: [-6, 0] }
 
-export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, random, carried: null, sent: new Map() })
+export const cast = (random: () => number = Math.random): Cast => ({ step: 0, people: [], pets: [], smoke: [], of: new Map(), isFresh: true, fellAt: -FALL_EVERY, isCalm: false, isWarShown: true, random, carried: null, sent: new Map() })
 
 const born = (id: string, who: Person['who'], clan: Pick<Clan, 'id' | 'number'>, look: Look, name: string, step: number): Person => ({ id, who, clan: clan.id, number: clan.number, area: 0, look, name, x: 0, y: 0, at: null, act: 'stand', since: step, way: null, deed: null, next: null, once: null, hiddenTo: 0, isLeaving: false, until: 0 })
 const handsOf = (clan: string, agent: string) => `${clan}/${agent}`
@@ -144,6 +148,35 @@ function leave(on: Cast, person: Person): void {
 const isFree = (person: Person, step: number) => person.once === null && (person.deed === null || (person.deed.state !== 'on' && step - person.since >= DWELL))
 const RESTS: readonly { act: ActName; steps: number }[] = [{ act: 'kata', steps: 96 }, { act: 'tea', steps: 128 }, { act: 'dummy', steps: 80 }, { act: 'sweep', steps: 80 }, { act: 'think', steps: 96 }, { act: 'sleep', steps: 160 }]
 const ASLEEP = 5 * 60 * 8 // steps
+/** A general at rest keeps ready: no tea, no broom and no sleep. */
+const READY: typeof RESTS = [
+  { act: 'guard', steps: 144 }, { act: 'guard', steps: 96 }, { act: 'kata', steps: 96 },
+]
+
+/** What somebody is in the war of its window; a shadow of the master itself is nothing of its own. */
+function partIn({ war }: News, clan: string, person: Person): WarPart | undefined {
+  if (war === null || person.who === 'copy') return undefined
+  if (person.who === 'master') return 'general'
+  // who is on its way out keeps on what it wears
+  return war.parts.get(person.id.slice(clan.length + 1)) ?? person.look.part
+}
+/** What it does between two pieces of work. */
+function idleOf({ look: { part } }: Person, claude: News['claude']): ActName {
+  if (part === 'metsuke') return 'scout'
+  return part === 'soldier' || (part === 'general' && claude !== 'working') ? 'guard' : 'ponder'
+}
+/** Steps out onto the open floor in a cloud of smoke, to be seen by all, and does this once. */
+function stepOut(on: Cast, show: Show, person: Person, name: ActName): void {
+  const smoke = () => {
+    on.smoke.push({ x: person.x, y: person.y, since: on.step, isBlue: false, area: person.area })
+  }
+  if (person.at?.kind !== 'floor') { smoke(); person.at = placeFor(on, show, person, name) }
+  person.deed = person.next = null
+  person.once = name
+  begin(on, person, name)
+  person.since = on.step
+  smoke()
+}
 
 function take(on: Cast, show: Show, person: Person, deed: Deed): void {
   person.deed = deed
@@ -199,17 +232,26 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
     let master = on.people.find(p => p.id === clan.id && !p.isLeaving)
     let known = on.of.get(clan.id)
     const isFresh = on.isFresh || known === undefined
-    if (known === undefined) on.of.set(clan.id, (known = { heard: 0, claude: news.claude }))
+    const stage = news.war?.stage ?? null
+    if (known === undefined) on.of.set(clan.id, (known = { heard: 0, claude: news.claude, war: stage }))
     if (master === undefined) {
-      master = born(clan.id, 'master', clan, look, clan.name, step)
+      const isAtWar = on.isWarShown && news.war !== null
+      const worn: Look = isAtWar ? { ...look, part: 'general' } : look
+      master = born(clan.id, 'master', clan, worn, clan.name, step)
       on.people.push(master)
-      go(on, show, master, 'think')
+      go(on, show, master, isAtWar && news.claude !== 'working' ? 'guard' : 'think')
       master.until = step + 64
     }
     for (const p of on.people) if (p.clan === clan.id) {
       p.number = clan.number
       if (p.who === 'master') p.name = clan.name
-      if (p.look.outfit !== look.outfit || p.look.isKin !== look.isKin) p.look = { ...look, isShadow: p.look.isShadow }
+      const part = on.isWarShown ? partIn(news, clan.id, p) : undefined
+      const isDressed = p.look.part !== part
+      if (p.look.outfit !== look.outfit || p.look.isKin !== look.isKin || isDressed) {
+        p.look = { ...look, isShadow: p.look.isShadow, ...(part ? { part } : {}) }
+      }
+      // it takes up what goes with its part, and not only when its rest is over
+      if (isDressed && p.who === 'master' && isFree(p, step)) p.since = p.until = step
     }
 
     // who comes, and who goes
@@ -231,9 +273,25 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
     }
     known.heard = news.deeds.at(-1)?.serial ?? known.heard
     if (known.claude !== news.claude) {
-      if (news.claude !== 'working') { master.deed = master.next = null; master.once = news.claude === 'done' && news.used > 0 ? 'cheer' : null; if (master.once) begin(on, master, 'cheer') }
+      // while a war goes on the end of a turn is not its victory: soldiers may still be out
+      const isStillOn = on.isWarShown && stage === 'fighting'
+      const isWon = news.claude === 'done' && news.used > 0 && !isStillOn
+      if (news.claude !== 'working') { master.deed = master.next = null; master.once = isWon ? 'cheer' : null; if (master.once) begin(on, master, 'cheer') }
       known.claude = news.claude
       master.until = step + PONDER
+    }
+    // a war begins, has its task, or is over: whoever sees it happen sees it from the general
+    if (known.war !== stage) {
+      const isWatched = on.isWarShown && !isFresh && !on.isCalm
+      const isThere = master.hiddenTo <= step && on.carried?.id !== master.id
+      const isAsked = news.needs !== null || news.isRolling
+      const isIdle = isFree(master, step) && master.next === null && !isAsked
+      // a war that was called off before it began is no victory
+      const isTold = stage !== null || known.war === 'fighting'
+      if (isWatched && isThere && isIdle && isTold) {
+        stepOut(on, show, master, stage === null ? 'cheer' : 'muster')
+      }
+      known.war = stage
     }
   }
   on.isFresh = false
@@ -250,8 +308,8 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
       continue
     }
     if (p.next && step - p.since >= LEAST) { take(on, show, p, p.next); continue }
-    if (p.once) { if (step - p.since >= lengthOf(p.act)) { p.once = null; p.until = step + PONDER; if (p.deed?.state !== 'on') p.deed = null; begin(on, p, 'ponder') } continue }
-    const news = clans.find(c => c.id === p.clan)?.news
+    const news = clans.find(c => c.id === p.clan)?.news, claude = news?.claude ?? 'idle'
+    if (p.once) { if (step - p.since >= lengthOf(p.act)) { p.once = null; p.until = step + PONDER; if (p.deed?.state !== 'on') p.deed = null; begin(on, p, idleOf(p, claude)) } continue }
     if (news === undefined) continue
     const isMaster = p.who === 'master'
     if (isMaster && news.needs !== null) { if (p.act !== 'wait') begin(on, p, 'wait'); continue }
@@ -264,14 +322,19 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
       p.deed = null
       if (p.who === 'copy') { leave(on, p); continue }
       if (deed.isTest && deed.state === 'good') { p.once = 'target'; go(on, show, p, 'target'); continue }
-      begin(on, p, 'ponder')
+      begin(on, p, idleOf(p, claude))
       p.until = step + PONDER
     } else if (p.who === 'copy') leave(on, p)
-    else if (p.who === 'helper') { if (p.act !== 'ponder' && p.act !== 'cheer') begin(on, p, 'ponder') }
+    else if (p.who === 'helper') {
+      const idle = idleOf(p, claude)
+      if (p.act !== idle && p.act !== 'cheer') begin(on, p, idle)
+    }
     else if (news.claude === 'working') { if (step >= p.until && p.act !== 'think') go(on, show, p, 'think') } 
     else if (step >= p.until) {
-      const isLate = step - p.since > ASLEEP
-      const next = isLate ? { act: 'sleep' as const, steps: ASLEEP } : RESTS[Math.floor(on.random() * RESTS.length)] as (typeof RESTS)[number]
+      const rests = p.look.part === 'general' ? READY : RESTS
+      const isLate = rests === RESTS && step - p.since > ASLEEP
+      const next = isLate ? { act: 'sleep' as const, steps: ASLEEP }
+        : rests[Math.floor(on.random() * rests.length)] as (typeof RESTS)[number]
       p.until = step + next.steps
       if (next.act !== p.act) go(on, show, p, next.act)
     }
@@ -320,6 +383,7 @@ export function scene(on: Cast, show: Show): Item[] {
   for (const station of plan.stations) if (!inUse.has(station)) items.push(...atRest(station, isCalm ? 0 : step >> 1))
   if (plan.view && show.weather.length > 0 && !isCalm) items.push({ sprite: show.weather[(step >> (area === 0 ? 1 : 2)) % show.weather.length] as Sprite, x: plan.view.x, y: plan.view.y, z: -5 })
   if (area > 0 && !isCalm) items.push(...drifting(step, show))
+  if (show.isWar) items.push(...stir(plan, area, step, isCalm))
   const door = doorOf(on, show)
   items.push({ sprite: sign(door.width, door.height), x: door.x, y: door.y, z: -4 })
   for (const p of on.people) {
