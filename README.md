@@ -194,6 +194,8 @@ Cửa sổ xuất quân rời Dojo chung sang doanh trại riêng: mở `/dojo` 
 
 ![Lệnh dojo hỏi muốn xem dojo nào](docs/screenshots/choose.png)
 
+![Chọn doanh trại của trận đang chạy, rồi Tab qua lại giữa nó và Dojo chung](docs/screenshots/war-tabs.gif)
+
 ## `/plist`: mọi session trên máy
 
 Giống `/resume` nhưng cho cả máy: mọi session đang chạy ở bất kỳ thư mục nào, có cửa sổ hay chạy nền, đang làm hay đang nghỉ, câu bạn hỏi gần nhất và RAM đang chiếm.
