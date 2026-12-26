@@ -284,7 +284,7 @@ async function begin(
     }
   }
 }
-/** Whether this is Windows Terminal, with pictures: the helper is asked where the environment says nothing. */
+/** Whether this is Windows Terminal, with pictures: the helper is asked. */
 export async function isInTerminal($: EngineInterface, pid: number): Promise<boolean> {
   if (!(await mayPaint($))) return false
   if (state === 'up') return true

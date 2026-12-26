@@ -151,6 +151,9 @@ async function handled($: EngineInterface, hand: Hand | null, over: string | nul
   }
 }
 
+// how often the dojo was closed: a drawing that began before that says nothing of where it stands now
+let closings = 0
+
 export function gate(on: On): void {
   on('command.run', { command: DOJO }, async ($, e) => {
     const args = e.args.trim().normalize('NFC').toLowerCase()
@@ -188,8 +191,9 @@ export function gate(on: On): void {
     return { text: 'The dojo needs a window to open in.', isTextDisplayOnly: true }
   })
   on('ui.close', async ($, e, next) => {
+    if (e.id === DOJO) closings += 1
     const closed = await next(e)
-    if (e.id === DOJO) seated($, 'none')
+    if (e.id === DOJO) { closings += 1; seated($, 'none') }
     return closed
   })
 
@@ -198,12 +202,12 @@ export function gate(on: On): void {
       const { Text } = $.ui.resolve(e)
       return <Text>The ninja and its companions live in the terminal. Open the dojo there.</Text>
     }
-    const { Box, Button, Client, Image, Text } = $.ui.resolve(e)
+    const { Box, Button, Client, Image, Text } = $.ui.resolve(e), before = closings
     const choices = (await picks($)) ?? await recall($)
     const { bodyColumns: columns, scroll: { bodyRows: rows }, placement } = e.props
     const open = await roomNow($), isDock = open === 'prompt'
     const seat = seatOf(placement, rows)
-    seated($, seat)
+    if (before === closings) seated($, seat)
     if (seat === 'strip') {
       const { kanji, name } = ROOMS.find(r => r.room === open) ?? { kanji: '道場', name: 'Dojo' }, isWorking = (await claudeNow($)) === 'working'
       return (

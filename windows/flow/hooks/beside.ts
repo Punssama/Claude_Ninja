@@ -1,7 +1,8 @@
-// The dojo beside the chat, in Windows Terminal. Claude Code erases a whole row of the screen whenever
-// anything in it changes, and a sixel in that row goes with it: beside a chat that moves, the hall would
-// flicker. So it gets a pane of the terminal's own there, in the same window, with the `dojo` command in it.
-// That pane goes when it is told to, when another takes its place, and when this Claude Code ends.
+// The dojo beside the chat, in Windows Terminal. Claude Code erases a whole row of the screen
+// whenever anything in it changes, and a sixel in that row goes with it: beside a chat that moves,
+// the hall would flicker. So it gets a pane of the terminal's own there, in the same window, with
+// the `dojo` command in it. That pane goes when it is told to, when another takes its place, and
+// when this Claude Code ends.
 import type { EngineInterface } from 'claude-code'
 
 import { isInTerminal } from './easel'
@@ -18,7 +19,7 @@ export const splitting = (viewer: string, pid: number, stamp: number): string[] 
   ';', 'move-focus', 'left',
 ]
 
-/** Opens the dojo beside the chat, and says whether that could be done; elsewhere it is docked as ever. */
+/** Opens the dojo beside the chat, and says whether it could; elsewhere it is docked as ever. */
 export async function standBeside($: EngineInterface): Promise<boolean> {
   if ((await $.env.get('OS')) !== 'Windows_NT') return false
   const { own, sessions } = await openNow($)
