@@ -213,6 +213,37 @@ test('/plist shows every session, stops only after a second k, and opens with En
   await ui.unmount()
 })
 
+test('on Windows Enter opens a background session in a tab of Windows Terminal', async ($, on) => {
+  mock.clock(on, { now: NOON })
+  mock.env(on, { OS: 'Windows_NT', USERPROFILE: '/home/me' })
+  mock.store(on, {})
+  const FILES: Record<string, string> = {
+    '/home/me/.claude/sessions/1.json': JSON.stringify({ pid: 11, sessionId: 'own', cwd: '/home/me/here', startedAt: 1, kind: 'interactive' }),
+    '/home/me/.claude/sessions/2.json': JSON.stringify({ pid: 22, sessionId: 'b', cwd: '/home/me/shop; old', startedAt: 2, kind: 'bg', jobId: 'ab12cd', name: 'fix the till' }),
+  }
+  on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ID: 'own' } }))
+  on('fs.list', () => ({ value: Object.keys(FILES).map(p => ({ name: p.split('/').at(-1), kind: 'file' })) } as never))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', (_, e) => (FILES[plain(e.path)] === undefined ? { deny: 'no such file' } : { value: { size: 9, mtimeMs: 1 } }) as never)
+  on('fs.read', (_, e) => ({ value: FILES[plain(e.path)] ?? '' }))
+  const ran: string[][] = []
+  on('process.run', (_, e) => {
+    if (e.argv[0] !== 'tasklist') ran.push([...e.argv])
+    const stdout = ['11', '22'].map(pid => `"claude.exe","${pid}","Console","1","9 K"`).join('\n')
+    return { value: { exitCode: 0, stdout, stderr: '' } } as never
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.close', () => ({ value: undefined }) as never)
+  await $.command.run({ command: 'plist', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 100 } } as never)
+  const ui = await $.ui.mount(PANE)
+  expect(textOf2(await ui.drawn({ in: 'list' }))).toContain('fix the till')
+  await ui.key({ key: 'return', in: 'list' })
+  expect(ran).toEqual([
+    ['wt.exe', '-w', '0', 'new-tab', '-d', '/home/me/shop\\; old', 'claude', 'attach', 'ab12cd'],
+  ])
+  await ui.unmount()
+})
+
 const textOf2 = (node: unknown): string => (typeof node === 'string' ? node
   : ((node as { children?: unknown[] }).children ?? []).map(textOf2).join(''))
 

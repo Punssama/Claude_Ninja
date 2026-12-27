@@ -60,7 +60,7 @@ Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/
 
 ## Chưa chạy trên Windows
 
-- Mở hoặc nhảy tới cửa sổ của session (`/plist` rồi Enter, `/go`, bấm vào thông báo): `procs.ts` dùng `sh` và `hyprctl`. Một tiến trình Windows Terminal giữ mọi cửa sổ, nên từ pid không biết được cửa sổ nào.
+- Nhảy tới cửa sổ của session (`/plist` rồi Enter, `/go`, bấm vào thông báo): `procs.ts` dùng `sh` và `hyprctl`. Session chạy nền thì Enter mở được, trong một tab của Windows Terminal (`attachingOn` trong `windows.ts`); `/go` thì chưa. Một tiến trình Windows Terminal giữ mọi cửa sổ, nên từ pid không biết được cửa sổ nào.
 - Tướng gọi thêm tiến trình Claude (`war/aid.ts`), và git worktree cho lính (`CATCH_UP`, `TIDY` trong `war.tsx`).
 
 ## Chưa thử
