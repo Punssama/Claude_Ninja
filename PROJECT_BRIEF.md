@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 (0.17.2 trên Linux + kitty; phần mới của 0.18.0 mới chạy thật trên Windows). Phần Windows là 0.18.0-windows.1 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.0-windows.2 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -143,9 +143,10 @@ Mỗi cửa sổ ghi việc nó đang hỏi vào `needs/<session>` trong `$.stor
 - **Xin quyền của subagent:** hộp hỏi **chờ hook xong mới hiện**, nên hook phải buông ngay, nếu không subagent đứng chờ mà không ai thấy. Có câu trả lời từ xa thì `helped` gọi `next(e)` lần thứ hai, và lần này hook cho phép. Hộp cũ còn đó tới khi lệnh chạy xong, nên `tool.run` chặn lần chạy thứ hai.
 - **Câu hỏi (`AskUserQuestion`):** trả lời thay ngay ở `tool.call`.
 - Hook không được báo khi bạn trả lời tại cửa sổ gốc: `callEnded` và `tool.run` cho biết việc đã xong.
+- Bấm `Esc` ở cửa sổ gốc thì Claude Code ngắt ngang hook mà **không** tắt chương trình hook đang chờ: `hold` phải tự đóng nó khi hết chờ, dù kết thúc kiểu gì.
 - `claude -p` không có ai ngồi đó nên không giữ gì cả.
 
-Chống duyệt nhầm, đừng bỏ khi sửa: xác nhận bằng **phím khác** (khung không báo phím đang bị giữ, nên bấm hai lần cùng một phím là không đủ); nội dung dài phải xem tới cuối; việc đang mở biến mất thì không việc nào được mở thay; ký tự tàng hình và đổi chiều chữ được viết ra thành `\u{...}`; quá 30000 ký tự thì chỉ xem; mỗi lần chỉ cho phép một việc.
+Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể cả chọn đáp án cho câu hỏi, đều xác nhận bằng **phím khác** (khung không báo phím đang bị giữ, nên bấm hai lần cùng một phím là không đủ); nội dung dài phải xem tới cuối; việc đang mở biến mất thì không việc nào được mở thay; ký tự tàng hình và đổi chiều chữ được viết ra thành `\u{...}`; quá 30000 ký tự thì chỉ xem; mỗi lần chỉ cho phép một việc.
 
 ### War
 

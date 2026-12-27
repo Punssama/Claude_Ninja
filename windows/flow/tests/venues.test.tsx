@@ -1,5 +1,6 @@
 // The dojos there are: one that windows share, a camp for each that is at war, and the ways between.
 import { expect, mock, test } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
 
 import type { Tab } from '../types'
 import { widthOf } from '../hooks/dojo/page'
@@ -155,7 +156,8 @@ const pane = (view: 'full' | 'dock') => ({
   },
 }) as const
 
-test('in a window at war the dojo is its camp; tabs lead to the others, and back', async ($, on) => {
+/** A window in mid-war, its dojo docked, beside another at war and one at peace. */
+async function atWar($: Parameters<TestBody>[0], on: Parameters<TestBody>[1]) {
   const clock = mock.clock(on, { now: NOON })
   mock.env(on, { KITTY_WINDOW_ID: '1', HOME: '/home/me' })
   mock.store(on, { [postOf('api')]: written(fight()) })
@@ -201,14 +203,24 @@ test('in a window at war the dojo is its camp; tabs lead to the others, and back
   await clock.advance(1000)
   await dojo('dock')
   const ui = await $.ui.mount(pane('dock'))
-  const pass = async () => { for (let i = 0; i < 24; i++) await clock.advance(125) }
+  const pass = async () => { for (let i = 0; i < 12; i++) await clock.advance(125) }
   const line = async () => textOf(await ui.drawn({ in: 'foot' }))
   const tabs = async () => textOf(await ui.drawn({ in: 'venues' })).replace(/\s+/g, ' ')
   await pass()
+  return { ui, dojo, pass, line, tabs }
+}
+
+test('in a window at war the dojo is its camp', async ($, on) => {
+  const { ui, line, tabs } = await atWar($, on)
   // nobody else is in the picture, and there is a way to the others
   expect(await tabs()).toContain('道 Shared 戦 1 own 戦 2 api')
   expect(await line()).toContain('At war · the general waits for the task')
   expect(await line()).not.toContain('windows')
+  await ui.unmount()
+})
+
+test('the tabs lead from a camp to the shared dojo, and back', async ($, on) => {
+  const { ui, dojo, pass, line } = await atWar($, on)
   // to the shared one by a click, where who is at war is not
   await ui.pointer({ type: 'down', x: 2, y: 0, button: 'left', in: 'venues' } as never)
   await pass()
@@ -217,7 +229,12 @@ test('in a window at war the dojo is its camp; tabs lead to the others, and back
   await dojo('dock')
   await pass()
   expect(await line()).toContain('At war')
-  // the war is over: everybody is together, but for the one that still has a war of its own
+  await ui.unmount()
+})
+
+test('when the war is over the window is back in the shared dojo', async ($, on) => {
+  const { ui, dojo, pass, line, tabs } = await atWar($, on)
+  // everybody is together, but for the one that still has a war of its own
   await dojo('war off')
   await pass()
   expect(await line()).toContain('1 of 2 windows working')

@@ -111,7 +111,11 @@ async function hold($: EngineInterface, ask: Posted, call: string | null): Promi
   try {
     await keep($, { ask, call, settle })
     for (;;) if ('exit' in await $.process.read({ token })) break
-  } catch { /* closed: it is settled */ } finally { await drop($, ask.id) }
+  } catch { /* closed: it is settled; or given up with Esc over there */ } finally {
+    // where the hook was given up nobody has closed it, and it would wait for good
+    await $.process.close({ token }).catch(() => {})
+    await drop($, ask.id)
+  }
   return answer
 }
 

@@ -90,6 +90,30 @@ test('to allow takes another key, the whole text, and the same ask', () => {
   expect(drawn(all(...asks), on, [115, 30], null, NOON + 20_000).ids).toContain('say/allow')
 })
 
+test('a question is answered by another key too', () => {
+  const options = ['Tea', 'Coffee', 'Water'].map(label => ({ label, description: '' }))
+  const on = desk(), asks = [ask({ kind: 'question', tool: 'Question', text: 'Which?', options })]
+  follow(on, asks)
+  const before = drawn(all(...asks), on)
+  // Enter held down stands on the first choice
+  for (let i = 0; i < 50; i++) expect(press(on, asks, '0', NOON + i * 33)).toBe(null)
+  for (const size of [[115, 30], [30, 14]] as const) {
+    const sure = drawn(all(...asks), on, size, null, NOON + 2000)
+    expect(sure.text).toContain('Answer “Tea”?')
+    expect(sure.ids.filter(id => id.startsWith('say/'))).toEqual(['say/no', 'say/yes'])
+    for (const { x, columns } of sure.spots) expect(x + columns <= size[0]).toBe(true)
+  }
+  // and a second click on a choice hits nothing that would send it
+  const yes = drawn(all(...asks), on, [115, 30], null, NOON + 2000).spots.find(s => s.id === 'say/yes')
+  expect(before.spots.filter(s => /^say\/\d$/.test(s.id)).some(s => s.y === yes?.y)).toBe(false)
+  expect(press(on, asks, 'no', NOON + 2000)).toBe(null)
+  expect(press(on, asks, 'yes', NOON + 2100)).toBe(null)
+  press(on, asks, '1', NOON)
+  expect(press(on, asks, 'yes', NOON + 60_000)).toBe(null) // too long ago
+  press(on, asks, '1', NOON)
+  expect(press(on, asks, 'yes', NOON + 500)).toEqual({ say: 'choose', label: 'Coffee' })
+})
+
 test('a long ask is read to its end before it can be allowed', () => {
   const text = `$ ${Array.from({ length: 60 }, (_, i) => `step ${i}`).join('\n')}; rm -rf ~`
   const on = desk(), asks = [ask({ text })]
@@ -173,16 +197,19 @@ async function asking($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], i
   const own = JSON.stringify({ pid: 1, sessionId: 'own', cwd: '/w', status: 'waiting' })
   on('fs.stat', () => ({ value: { size: own.length, mtimeMs: 1 } }) as never)
   on('fs.read', () => ({ value: own }))
-  const open = new Map<string, () => void>(), ran: string[][] = []
+  const open = new Map<string, () => void>(), ran: string[][] = [], quits: (() => void)[] = []
   on('process.open', (_, e) => { ran.push([...e.argv]); return { value: { token: `t${ran.length}` } } as never })
-  on('process.read', (_, e) => new Promise(done => { open.set(e.token as string, () => done({ value: { exit: 1 } } as never)) }))
+  on('process.read', (_, e) => new Promise((done, fail) => {
+    quits.push(() => fail(new Error('aborted')))
+    open.set(e.token as string, () => done({ value: { exit: 1 } } as never))
+  }))
   on('process.close', (_, e) => { open.get(e.token as string)?.(); open.delete(e.token as string); return { value: undefined } as never })
   on('classic.PermissionRequest', () => ({}))
   const calls: ((done: unknown) => void)[] = []
   on('tool.call', () => new Promise(done => { calls.push(done as never) }) as never)
   await $.session.start({ cwd: '/w', surface: 'terminal', isInteractive })
   const post = () => kept['needs/own'] as { id: string; text: string; kind: string }[] | undefined
-  return { clock, kept, open, ran, post, calls }
+  return { clock, kept, open, ran, post, calls, quits }
 }
 const request = ($: Parameters<TestBody>[0], input: Record<string, unknown>) =>
   $.classic.PermissionRequest({ tool_name: 'Bash', tool_input: input } as never)
@@ -219,6 +246,17 @@ test('answered at its own window, it is off the list, and nothing goes on waitin
   await call
   await clock.advance(50)
   expect((await asked).decision).toBe(undefined)
+  expect([post(), open.size]).toEqual([undefined, 0])
+})
+
+test('given up with Esc over there, the program that waited is closed too', async ($, on) => {
+  const { clock, open, post, quits } = await asking($, on)
+  const asked = request($, { command: 'npm run deploy' })
+  await clock.advance(50)
+  expect([post()?.length, open.size]).toEqual([1, 1])
+  quits[0]?.() // Claude Code lets go of the hook, but not of what it opened
+  expect((await asked).decision).toBe(undefined)
+  await clock.advance(50)
   expect([post(), open.size]).toEqual([undefined, 0])
 })
 

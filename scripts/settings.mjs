@@ -51,6 +51,8 @@ const isOurs = line => {
   const command = typeof line?.command === 'string' ? line.command.replaceAll('\\', '/') : ''
   return command.includes(script.replaceAll('\\', '/')) || /(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%)\/\.claude\/statusline\.cjs/.test(command)
 }
+// a dashboard of ours that was set up by hand is not something of the person's to go back to: its script goes
+if (isOurs(before.statusLine)) before.statusLine = null
 /** Our script knows how to draw itself again for another width; somebody else's of the same name does not. */
 const isOurScript = path => existsSync(path) && readFileSync(path, 'utf8').includes("process.argv[2] === '--redraw'")
 
@@ -73,7 +75,7 @@ if (action === 'install') {
     else {
       saveCopy(script, 'statusline.cjs')
       copyFileSync(join(extras, 'statusline.cjs'), script)
-      if (!('statusLine' in before)) before.statusLine = settings.statusLine ?? null
+      if (!('statusLine' in before)) before.statusLine = null // none, or ours
       settings.statusLine = { type: 'command', command: `node "${script.replaceAll('\\', '/')}"`, refreshInterval: 2 }
       console.log('+ dashboard under the prompt')
     }

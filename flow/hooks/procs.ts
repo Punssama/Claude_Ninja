@@ -36,6 +36,7 @@ const ATTACH = [
   'if [ "$(uname)" = Darwin ]; then',
   '  exec osascript -e "tell application \\"Terminal\\" to do script \\"claude attach $job\\""',
   'fi',
+  'command -v setsid >/dev/null || exit 4', // without it nothing would open, and nobody would be told
   'for t in "$TERMINAL" x-terminal-emulator kitty foot alacritty; do',
   '  [ -n "$t" ] && command -v "$t" >/dev/null || continue',
   '  setsid "$t" -e claude attach "$job" >/dev/null 2>&1 & exit 0',

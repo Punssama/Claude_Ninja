@@ -4,7 +4,7 @@
 // takes its place by itself.
 import type { Ask, Needs } from '../../types'
 import { cells } from '../cells'
-import { plain } from '../hall/asks'
+import { answerIn, plain } from '../hall/asks'
 import type { Answer } from '../hall/asks'
 import { C } from '../paint'
 import { beyond, frame, shade, widthOf, write } from './page'
@@ -21,7 +21,7 @@ export type Desk = {
   /** Whether one was ever chosen: until then the first in line is opened by itself. */
   hasChosen: boolean
   /** What was pressed and is still to be confirmed. */
-  armed: { say: 'allow' | 'deny'; at: number } | null
+  armed: { answer: Answer; at: number } | null
   /** Which part of a long ask is shown. */
   part: number
   /** The asks that were read to their end. */
@@ -152,7 +152,16 @@ export function needs(on: Page, { needs: all, desk: now, focus, time }: Sight, t
     return
   }
   if (now.armed !== null && time - now.armed.at < ARMED_MS) {
-    const { say } = now.armed
+    const { answer } = now.armed
+    if (answer.say === 'choose') {
+      // a row below the choices, so that a second click on one of them never hits it
+      write(on, x, y, `Answer “${plain(answer.label)}”?`, { color: C.gold, bold: true }, columns - x - 2)
+      y += ask.options.length
+      press('say/no', 'No', C.text)
+      press('say/yes', 'Yes (y)', GREEN)
+      return
+    }
+    const { say } = answer
     x = write(on, x, y, say === 'allow' ? 'Allow this?' : 'Deny this?', { color: C.gold, bold: true }) + 2
     // what the finger is still on, or a second click hits, is the one that does nothing
     press('say/no', 'No', C.text)
@@ -194,8 +203,8 @@ string | null {
 }
 
 /**
- * One of the answers is pressed. Gives what is to be sent, if anything: to allow or to deny is confirmed
- * by another key, for one that is held down comes again and again and cannot be told from two presses.
+ * One of the answers is pressed. Gives what is to be sent, if anything: each is confirmed by another key,
+ * for one that is held down comes again and again and cannot be told from two presses.
  */
 export function press(on: Desk, asks: readonly Ask[], what: string, time: number): Answer | null {
   const ask = asks.find(a => a.id === on.ask), { armed } = on
@@ -203,16 +212,16 @@ export function press(on: Desk, asks: readonly Ask[], what: string, time: number
   if (ask === undefined) return null
   if (what === 'more') { on.part = on.read.has(ask.id) ? 0 : on.part + 1; return null }
   if (what === 'yes') {
-    if (armed === null || time - armed.at >= ARMED_MS || ask.kind !== 'permission') return null
-    on.sent.set(ask.id, time)
-    return { say: armed.say }
+    const answer = armed === null || time - armed.at >= ARMED_MS ? null : answerIn(armed.answer, ask)
+    if (answer !== null) on.sent.set(ask.id, time)
+    return answer
   }
   if (what !== 'allow' && what !== 'deny') {
     const choice = ask.kind === 'question' && /^\d$/.test(what) ? ask.options[Number(what)] : undefined
-    if (choice === undefined) return null
-    on.sent.set(ask.id, time)
-    return { say: 'choose', label: choice.label }
+    if (choice !== undefined) on.armed = { answer: { say: 'choose', label: choice.label }, at: time }
+    return null
   }
-  if (ask.kind === 'permission' && (what === 'deny' || on.read.has(ask.id))) on.armed = { say: what, at: time }
+  if (ask.kind === 'permission' && (what === 'deny' || on.read.has(ask.id)))
+    on.armed = { answer: { say: what }, at: time }
   return null
 }
