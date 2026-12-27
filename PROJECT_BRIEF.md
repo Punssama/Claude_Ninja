@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.17.1 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.17.1-windows.1 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.17.2 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.17.2-windows.1 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -103,14 +103,15 @@ flow/                     MOD (Linux, macOS)
 | --- | --- |
 | `claude --dojo` | Mở Claude với Dojo ghép cạnh |
 | `dojo` | Sảnh tập ở cửa sổ riêng, gom mọi session (cần kitty, Ghostty, hoặc terminal có sixel như Windows Terminal). Có war thì chọn dojo trước |
-| `./install.sh`, `install.ps1` | Cài, cập nhật; `--uninstall` để gỡ |
+| `./install.sh`, `install.ps1` | Cài, cập nhật |
+| `./uninstall.sh`, `uninstall.ps1` | Gỡ, trả cấu hình về như cũ |
 
 ### Phím
 
 - **Trong Dojo:** `1` đến `6` đổi tab, mũi tên hoặc `hjkl` để chọn, `Enter` chọn, `t` đổi ánh sáng, `y` ra sân, `d` sang dojo khác, `Esc` đóng; giữ chuột kéo ninja ra cửa để dừng session đó.
 - **Lệnh `dojo`:** `Tab` hoặc `d` sang dojo khác, `m` về màn hình chọn, `t`, `y`, `q`. Màn hình chọn: mũi tên và `Enter`, số, hoặc bấm chuột.
 - **Bảng war:** mũi tên để chọn và đổi, `Enter` xuất trận hoặc áp dụng, `x` hai lần rút quân, `Esc` đóng.
-- **`/plist`:** `Enter` mở, `k` hai lần dừng, `r` đọc lại.
+- **`/plist`:** `Enter` mở, `k` hai lần dừng, `r` đọc lại. Session đang chọn vừa kết thúc thì không session nào được chọn thay, để bấm thừa `k` không dừng nhầm; mũi tên chọn tiếp từ chỗ cũ.
 
 ## Chức năng
 
@@ -159,7 +160,6 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 5. Giao diện chữ tiếng Anh, tên gọi thống nhất là "Dojo". Hàng Metsuke nằm ngay dưới General.
 6. Dòng code mới tối đa 102 cột, không dấu chấm phẩy, nháy đơn; comment nói lý do.
 7. Repo công khai: không để email, đường dẫn riêng hay khóa trong file và commit. Chỉ commit, push khi được yêu cầu.
-
 8. `flow/` là của Linux và macOS. Cái gì chỉ dành cho Windows thì nằm trong `windows/flow/`, không thêm vào `flow/`.
 
 ## Cách làm một tính năng
@@ -186,6 +186,8 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 - Sau khi nạp lại, biến của module mất, `$.state` còn (có thể do bản cũ ghi): đọc cẩn thận.
 - Client đang mở được gọi một lần với props cũ sau khi nạp lại; đổi hình dạng props thì đổi `key`.
 - Dashboard chỉ nhận model và `/effort` của cửa sổ: không biết mức mà `turn.step` đặt cho từng lượt, cũng không biết đang xem tab của subagent nào. Khi có war, `lead` trong `warpaint.ts` lấy của tướng từ plan (`warSight.general`), còn `tellWar` trong `war.tsx` ghi đủ ba vai.
+- Một lượt vẽ có thể bắt đầu trước khi cửa sổ đóng và xong sau đó: đừng để nó đổi trạng thái. `closings` trong `gate.tsx` lo việc này cho Dojo, nếu không thì sảnh chạy ngầm mãi sau khi đóng.
+- Claude nhận tin từ `/tell` có thể tự nhắn trả lại, làm cửa sổ gửi chạy thêm một lượt.
 - StatusLine chỉ chứa Box, Text, Link, không có Client.
 - Một Client vẽ tối đa 100000 ký tự (cây JSON); chữ trong cả một Pane cũng có giới hạn tương tự, phần thừa bị cắt và chỉ có một dòng WARN trong `--debug-file`.
 - Client tự vẽ thì xóa cả vùng của nó, kể cả tranh bên dưới.
