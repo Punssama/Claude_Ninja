@@ -1,10 +1,12 @@
-// Whoever waits for the person, in one place: `/needs`, a room of the dojo. Each window tells the others what
-// it asks, whole, and takes the answer from there as well as from its own keys, whichever comes first.
+// Whoever waits for the person, in one place: `/dojo needs`, a room of the dojo. Each window tells
+// the others what it asks, whole, and takes the answer from there as well as from its own keys,
+// whichever comes first.
 //
-// Claude Code asks its own dialog and a `PermissionRequest` hook at the same time, and the first to answer
-// settles it. The hook is not told when that was the dialog, so the call itself says when it is over.
-// For a helper in the background it is otherwise: its dialog waits for the hook. There the hook lets go at
-// once, and an answer from elsewhere sends the call through the same checks a second time, to be allowed.
+// Claude Code asks its own dialog and a `PermissionRequest` hook at the same time, and the first to
+// answer settles it. The hook is not told when that was the dialog, so the call itself says when it
+// is over. For a helper in the background it is otherwise: its dialog waits for the hook. There the
+// hook lets go at once, and an answer from elsewhere sends the call through the same checks a second
+// time, to be allowed.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
@@ -18,10 +20,6 @@ import { news } from './hall/deeds'
 import { openNow } from './hall/guests'
 import { has } from './taste'
 
-export const NEEDS = {
-  name: 'needs', immediate: true,
-  description: 'Everybody who waits for you, in every window, to be answered from here',
-} as const
 const ANSWER_MS = 700 // between two looks for an answer, while something is asked
 
 const LIST = { plugin: 'flow', key: 'needs' } as const

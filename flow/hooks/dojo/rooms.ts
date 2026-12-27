@@ -243,7 +243,7 @@ const SWITCHES: readonly { id: Feature | 'talk' | 'motion' | 'theme'; name: stri
   { id: 'hide', name: 'Hide to read', note: 'on scroll up' },
   { id: 'send', name: 'Drag to stop', note: 'in the dojo' },
   { id: 'alert', name: 'Call me', note: 'when you are away' },
-  { id: 'needs', name: 'Needs you', note: 'answer from /needs' },
+  { id: 'needs', name: 'Needs you', note: 'answer in /dojo needs' },
   { id: 'talk', name: 'Talk', note: 'speech bubbles' },
   { id: 'toasts', name: 'Toasts', note: 'ranks, scrolls' },
   { id: 'weather', name: 'Weather', note: 'petals, snow…' },

@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.1 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.1-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.2 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.2-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -77,7 +77,7 @@ flow/                     MOD (Linux, macOS)
     plist.tsx, list.tsx, procs.ts   /plist
     tell.tsx              /tell
     alert.ts              gọi bạn khi session cần, nhắc lại, đếm ai đang chờ, và /go
-    needs.ts              /needs: báo việc đang hỏi cho cửa sổ khác, và nhận câu trả lời từ đó
+    needs.ts              /dojo needs: báo việc đang hỏi cho cửa sổ khác, và nhận câu trả lời từ đó
     hall/asks.ts          việc đang hỏi và câu trả lời được ghi trong $.store thế nào (thuần)
     dojo/needs.ts         phòng Needs: cách vẽ, và các chốt chống duyệt nhầm (thuần)
   viewer/                 lệnh `dojo` ngoài terminal, dùng lại hooks/hall; choose.ts: màn hình chọn dojo
@@ -99,7 +99,7 @@ flow/                     MOD (Linux, macOS)
 | `/plist` | Mọi session Claude Code trên máy: mở hoặc dừng |
 | `/tell <số> <lời nhắn>` | Nhắn cho Claude ở cửa sổ khác |
 | `/go [số]` | Nhảy tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
-| `/needs`, `/dojo needs` | Mọi cửa sổ đang chờ bạn, trả lời luôn từ đó |
+| `/dojo needs` | Mọi cửa sổ đang chờ bạn, trả lời luôn từ đó |
 
 ### Ở terminal
 
@@ -139,7 +139,9 @@ flow/                     MOD (Linux, macOS)
 
 **Để làm gì:** mở nhiều cửa sổ Claude, cửa sổ nào cũng có thể đứng chờ bạn. Tab 7 của Dojo gom hết lại một chỗ để đọc và trả lời, không phải đi từng cửa sổ.
 
-**Cách dùng:** gõ `/needs` ở bất kỳ cửa sổ nào. Dòng trên cùng là việc chờ lâu nhất và được mở sẵn; khung bên dưới có lệnh đầy đủ và tên việc của subagent đang hỏi.
+Phòng nào của Dojo thì mở bằng tùy chọn của `/dojo`, không đặt lệnh riêng: `/needs` đã bỏ ở 0.18.2 vì vậy.
+
+**Cách dùng:** gõ `/dojo needs` ở bất kỳ cửa sổ nào. Dòng trên cùng là việc chờ lâu nhất và được mở sẵn; khung bên dưới có lệnh đầy đủ và tên việc của subagent đang hỏi.
 
 - `a` cho phép hoặc `d` từ chối, rồi `y` để gửi (`n` là thôi). Câu hỏi thì chọn đáp án rồi `y`. `g` tới cửa sổ đó.
 - Lệnh dài phải bấm `Read on` tới cuối mới có nút Allow.
@@ -171,7 +173,7 @@ Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể c�
 
 ### Nhiều phiên cùng lúc
 
-- **Một phiên, một số, ở mọi nơi.** Số trên áo ninja, trong thông báo, `/needs`, `/plist`, `/tell`, `/go` và lệnh `dojo` là cùng một số, ghi ở khóa `plates` trong `$.store` (`numbered` trong `hall/clans.ts`). Trước 0.18.1 mỗi cửa sổ tự đánh số, nên `/tell 4` có thể tới nhầm phiên.
+- **Một phiên, một số, ở mọi nơi.** Số trên áo ninja, trong thông báo, `/dojo needs`, `/plist`, `/tell`, `/go` và lệnh `dojo` là cùng một số, ghi ở khóa `plates` trong `$.store` (`numbered` trong `hall/clans.ts`). Trước 0.18.1 mỗi cửa sổ tự đánh số, nên `/tell 4` có thể tới nhầm phiên.
 - Số đi theo tiến trình (phiên nền thì theo job), nên `/clear` không đổi số. Đóng cửa sổ 30 phút thì số đó mới được cấp lại.
 - Dojo chung chứa 7 ninja (`MOST_CLANS`). Đông hơn thì phiên đang chờ bạn được vào trước, rồi tới phiên đang làm, phiên nghỉ đứng ngoài.
 - Nhảy tới cửa sổ trên Hyprland thì đưa con trỏ chuột theo (`follow` trong `procs.ts`), trừ khi `input:follow_mouse` là 0. Không làm vậy thì con trỏ nằm ở cửa sổ bên cạnh, và nhích chuột là mất chỗ.

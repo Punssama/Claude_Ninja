@@ -9,7 +9,7 @@ import { looks, picks, recall } from './choices'
 import { busyWith, isTest } from './doing'
 import { PANE } from './hall'
 import { GO, heard, startWatch, typed } from './alert'
-import { callBegan, callEnded, helped, NEEDS, startNeeds, waits } from './needs'
+import { callBegan, callEnded, helped, startNeeds, waits } from './needs'
 import { PLIST } from './plist'
 import { TELL } from './tell'
 import { rejoin, settled, turnBegun, turnEnded } from './war'
@@ -267,7 +267,6 @@ export function mascots(on: On): void {
       await $.command.register(TELL)
       await $.command.register(PLIST)
       await $.command.register(GO)
-      await $.command.register(NEEDS)
       quietly(startNeeds($, e.isInteractive === true))
       quietly(startWatch($))
       quietly(rejoin($))
