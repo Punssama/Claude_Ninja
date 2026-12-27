@@ -7,6 +7,7 @@ import type { Listing } from '../types'
 import { listed } from './hall/guests'
 import { stopping } from './hall/stop'
 import { memories, opening } from './procs'
+import { attachingOn } from './windows'
 
 export const PLIST = {
   name: 'plist', immediate: true,
@@ -64,10 +65,11 @@ function leave(): void {
 
 /** Takes the person to a session: its window to the front, or a new one for a background session. */
 async function open($: EngineInterface, id: string): Promise<void> {
-  const { own, sessions } = await listed($)
+  const { own, sessions, tasks } = await listed($)
   const session = sessions.find(s => s.id === id && s.id !== own)
   if (session === undefined) return refresh($, 'It has ended.')
-  const argv = opening(session)
+  const argv = session.isBackground && tasks !== null
+    ? attachingOn(session.job, session.cwd) : opening(session)
   const isDone = argv !== null && await $.process.run(argv, { timeoutMs: 10_000 })
     .then(done => done.exitCode === 0, () => false)
   if (isDone) {

@@ -17,6 +17,17 @@ export function tasksIn(out: string): Map<number, number> {
   return found
 }
 
+/**
+ * The command that opens a background session: a tab in the window of Windows Terminal that was used
+ * last. The words of Linux for it need more than the `sh` that Git may have brought along, and say that
+ * all is well where nothing was opened.
+ */
+export const attachingOn = (job: string, cwd: string): string[] | null =>
+  /^[A-Za-z0-9][\w-]*$/.test(job)
+    // to Windows Terminal a semicolon is the end of a command
+    ? ['wt.exe', '-w', '0', 'new-tab', '-d', cwd.replaceAll(';', '\\;'), 'claude', 'attach', job]
+    : null
+
 const CONSOLE = [
   'bool FreeConsole()', 'bool AttachConsole(uint p)', 'bool SetConsoleCtrlHandler(IntPtr h, bool on)',
   'bool GenerateConsoleCtrlEvent(uint e, uint g)',
