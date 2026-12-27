@@ -102,7 +102,9 @@ export function needs(on: Page, { needs: all, desk: now, focus, time }: Sight, t
     if (toolWide > 0) write(on, 2 + nameWide, y, ask.tool || 'waits', { color: C.faint }, toolWide - 1)
     const long = age(all.now - ask.since), end = columns - 2 - widthOf(long)
     const from = 2 + nameWide + toolWide
-    write(on, from, y, ask.text.split('\n')[0] ?? '', { color: C.soft }, Math.max(0, end - from - 2))
+    // several helpers of one window are told apart by what they were sent out for
+    const what = `${ask.helper ? `${ask.helper} · ` : ''}${ask.text.split('\n')[0] ?? ''}`
+    write(on, from, y, what, { color: C.soft }, Math.max(0, end - from - 2))
     write(on, end, y, long, { color: all.now - ask.since > 5 * 60_000 ? C.torii : C.faint })
     if (focus === id) shade(on, 0, y, columns, 1, LIT)
   })

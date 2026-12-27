@@ -124,6 +124,11 @@ test('a camp takes nobody\'s room in the shared dojo', async () => {
   const clans = await gather(roll(), files, '/c', sessions, 0, null, 1, wars)
   const [shared, ...camps] = venuesOf(clans, true)
   expect([shared?.clans.length, camps.map(v => v.id)]).toEqual([MOST_CLANS, ['s0', 's11']])
+  // where there are more than it holds, whoever waits for the person is let in before those at rest
+  const late = sessions.map((s, i): Session => (
+    i === 10 ? { ...s, status: 'waiting', needs: 'a word' } : s))
+  const [full] = venuesOf(await gather(roll(), files, '/c', late, 0, null, 1, wars), true)
+  expect(full?.clans.map(c => c.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6', 's10'])
 })
 
 test('the page to choose on has a card for each, in every window', () => {
