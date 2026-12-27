@@ -71,6 +71,12 @@ export function folded(text: string, width: number): string[] {
   return out
 }
 
+/** What a row says somebody asks: a plan by its heading, a helper by what it was sent out for. */
+function gist({ helper, tool, text }: Ask): string {
+  const line = (tool === 'Plan' ? text.replace(/^[\s#]+/, '') : text).split('\n')[0] ?? ''
+  return `${helper ? `${helper} · ` : ''}${line}`
+}
+
 export type Sight = { needs: Needs; desk: Desk; focus: string | null; time: number }
 
 export function needs(on: Page, { needs: all, desk: now, focus, time }: Sight, top: number): void {
@@ -85,14 +91,13 @@ export function needs(on: Page, { needs: all, desk: now, focus, time }: Sight, t
     return
   }
   const said = `${asks.length} ${asks.length === 1 ? 'waits' : 'wait'} for you`
-  const after = write(on, 2, top, said, { color: C.sakura, bold: true })
-  write(on, after + 3, top, all.note, { color: C.gold }, columns - after - 5)
 
   // the line of who waits takes a third of the room at most, for the ask itself has to be read
   const tall = Math.max(1, Math.min(asks.length, Math.floor((last - top) / 3)))
   const at = Math.max(0, asks.findIndex(a => a.id === now.ask))
   const first = Math.max(0, Math.min(asks.length - tall, at - tall + 1))
   const nameWide = columns >= 80 ? 24 : columns >= 50 ? 16 : 10, toolWide = columns >= 60 ? 12 : 0
+  let whole = '' // of the row the pointer is on, where that has no room for its words
   asks.slice(first, first + tall).forEach((ask, i) => {
     const y = top + 1 + i, id = `need/${ask.id}`, isOpen = ask.id === now.ask
     on.spots.push({ id, x: 0, y, columns, rows: 1 })
@@ -102,14 +107,22 @@ export function needs(on: Page, { needs: all, desk: now, focus, time }: Sight, t
     if (toolWide > 0) write(on, 2 + nameWide, y, ask.tool || 'waits', { color: C.faint }, toolWide - 1)
     const long = age(all.now - ask.since), end = columns - 2 - widthOf(long)
     const from = 2 + nameWide + toolWide
-    // several helpers of one window are told apart by what they were sent out for
-    const what = `${ask.helper ? `${ask.helper} · ` : ''}${ask.text.split('\n')[0] ?? ''}`
-    write(on, from, y, what, { color: C.soft }, Math.max(0, end - from - 2))
+    const what = gist(ask), room = Math.max(0, end - from - 2)
+    write(on, from, y, what, { color: C.soft }, room)
+    // the one that is open is whole in its frame below
+    if (focus === id && !isOpen && (widthOf(what) > room || widthOf(ask.name) > nameWide - (x - 2) - 1)) {
+      whole = `${ask.number} ${ask.name} · ${what}`
+    }
     write(on, end, y, long, { color: all.now - ask.since > 5 * 60_000 ? C.torii : C.faint })
     if (focus === id) shade(on, 0, y, columns, 1, LIT)
   })
   const more = asks.length - tall
-  if (more > 0) write(on, columns - 12, top, `${more} more ↕`, { color: C.faint })
+  if (whole !== '' && all.note === '') write(on, 2, top, whole, { color: C.text }, columns - 4)
+  else {
+    const after = write(on, 2, top, said, { color: C.sakura, bold: true })
+    write(on, after + 3, top, all.note, { color: C.gold }, columns - after - 5)
+    if (more > 0) write(on, columns - 12, top, `${more} more ↕`, { color: C.faint })
+  }
 
   const ask = asks.find(a => a.id === now.ask), y0 = top + 1 + tall
   if (ask === undefined) {

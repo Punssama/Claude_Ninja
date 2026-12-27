@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.2 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.2-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.3 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.3-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -144,6 +144,7 @@ Phòng nào của Dojo thì mở bằng tùy chọn của `/dojo`, không đặt
 **Cách dùng:** gõ `/dojo needs` ở bất kỳ cửa sổ nào. Dòng trên cùng là việc chờ lâu nhất và được mở sẵn; khung bên dưới có lệnh đầy đủ và tên việc của subagent đang hỏi.
 
 - `a` cho phép hoặc `d` từ chối, rồi `y` để gửi (`n` là thôi). Câu hỏi thì chọn đáp án rồi `y`. `g` tới cửa sổ đó.
+- Kế hoạch hiện tên (dòng tiêu đề của nó) trong danh sách. Tên hoặc lệnh bị cắt thì rê chuột vào dòng đó, dòng trên cùng hiện đủ.
 - Lệnh dài phải bấm `Read on` tới cuối mới có nút Allow.
 - Trả lời xong thì không việc nào tự mở tiếp: bấm `↓` để mở việc kế.
 - Vẫn trả lời ở cửa sổ gốc được, bên nào trước thì tính bên đó.

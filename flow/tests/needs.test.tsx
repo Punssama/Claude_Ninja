@@ -29,6 +29,16 @@ function drawn(list: Needs, on: Desk, size: readonly [number, number] = [115, 30
   }
 }
 
+test('a row with no room for its words tells them whole while the pointer is on it', () => {
+  const title = 'Move every order of the shop to the new table, then drop the old one'
+  const list = all(ask({ kind: 'other', tool: 'Plan', text: `# ${title}\n\n1. Copy` }), ask({ id: 'c/1', name: 'till' }))
+  const top = (focus: string | null, of = list) => drawn(of, desk(), [90, 30], focus).text.split('\n')[2] ?? ''
+  expect(top(null)).toContain('2 wait for you')
+  expect(top('need/b/1')).toContain(`2 shop · ${title}`)
+  expect(top('need/c/1')).toContain('2 wait for you') // it is all there to read
+  expect(top('need/b/1', { ...list, note: 'Sent.' })).toContain('Sent.')
+})
+
 test('an ask is told whole, and nothing can hide in it', () => {
   expect(permission('Bash', { command: 'rm -rf build\nnpm i', description: 'Start anew' }))
     .toEqual({ kind: 'permission', tool: 'Bash', options: [], text: '$ rm -rf build\nnpm i\n\nStart anew' })
@@ -42,7 +52,7 @@ test('an ask is told whole, and nothing can hide in it', () => {
   expect(plain('chào, 道場 👍')).toBe('chào, 道場 👍')
   // what is too long to be shown cannot be allowed from afar, and a plan has more answers than two
   expect(permission('Bash', { command: 'x'.repeat(40_000) }).kind).toBe('other')
-  expect(permission('ExitPlanMode', { plan: 'First this' })).toEqual({ kind: 'other', tool: 'ExitPlanMode', text: 'First this', options: [] })
+  expect(permission('ExitPlanMode', { plan: 'First this' })).toEqual({ kind: 'other', tool: 'Plan', text: 'First this', options: [] })
   const two = [{ label: 'Tea', description: 'hot' }, { label: 'Coffee' }]
   expect(question([{ question: 'Which?', options: two }]).options.map(o => o.label)).toEqual(['Tea', 'Coffee'])
   expect(question([{ question: 'Which?', options: two, multiSelect: true }]).kind).toBe('other')
