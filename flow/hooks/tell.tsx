@@ -13,7 +13,10 @@ export function tell(on: On): void {
     // it speaks for the person, so only what they typed themselves is carried
     if (e.origin?.kind !== 'composer' && e.origin?.kind !== 'bridge') return say('/tell is for you to type.')
     const { own, sessions, numbers } = await openNow($)
-    const open = () => sessions.map(s => `  ${numbers.get(s.id)}  ${nameOf(s)}${s.id === own ? '  (this window)' : ''}`).sort().join('\n')
+    const open = () => [...sessions]
+      .sort((a, b) => (numbers.get(a.id) ?? 0) - (numbers.get(b.id) ?? 0))
+      .map(s => `  ${numbers.get(s.id)}  ${nameOf(s)}${s.id === own ? '  (this window)' : ''}`)
+      .join('\n')
     const asked = /^\s*(\d{1,2})\s+([\s\S]*\S)\s*$/.exec(e.args)
     if (asked === null) return say(`Open windows:\n${open()}\nSend with /tell <number> <message>.`)
     const [, digits = '', message = ''] = asked

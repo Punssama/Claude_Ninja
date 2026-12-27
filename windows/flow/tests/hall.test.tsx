@@ -7,7 +7,7 @@ import { advance, cast, greet, please, resettle, scene, touched } from '../hooks
 import type { ActName } from '../hooks/hall/acts'
 import type { Cast } from '../hooks/hall/cast'
 import { doorOf, roomIn } from '../hooks/hall/areas'
-import { number, outfitOf } from '../hooks/hall/clans'
+import { number, numbered, outfitOf } from '../hooks/hall/clans'
 import type { Clan } from '../hooks/hall/clans'
 import { about, began, called, ended, news, quiet, turned } from '../hooks/hall/deeds'
 import { hourOf } from '../hooks/hall/garden'
@@ -213,6 +213,35 @@ test('a window keeps its number and its color', () => {
   expect([...known]).toEqual([['a', 1], ['b', 2], ['c', 3], ['d', 4]])
   expect([1, 2, 3].map(n => outfitOf(n, 'shadow'))).toEqual(['shadow', 'wave', 'bamboo'])
   expect([1, 2].map(n => outfitOf(n, 'wave'))).toEqual(['wave', 'shadow'])
+})
+
+test('all windows go by the same numbers, through /clear and after one was closed', () => {
+  const one = (id: string, pid: number, more: Partial<Session> = {}) => ({
+    pid, id, cwd: '/w', folder: 'w', title: '', status: 'idle', since: 0, began: pid * 10, needs: '',
+    isBackground: false, job: '', procStart: '', ...more,
+  }) as Session
+  const minute = 60_000, a = one('a', 1), b = one('b', 2), c = one('c', 3), d = one('d', 4)
+  const first = numbered(undefined, [a, b, c], 0)
+  expect([[...first.known.values()], first.isNews]).toEqual([[1, 2, 3], true])
+  // one that is opened later, when another is gone, sees them by the same numbers
+  const later = numbered(first.plates, [a, c, d], minute)
+  expect([...later.known]).toEqual([['a', 1], ['c', 3], ['d', 4]])
+  // it is not written all the time
+  expect(numbered(later.plates, [a, c, d], 2 * minute).isNews).toBe(false)
+  // after /clear it is another session in the same window
+  expect(numbered(later.plates, [a, one('new', 3), d], minute).known.get('new')).toBe(3)
+  // what is left open is not forgotten; a number is free half an hour after its window went
+  let plates = later.plates
+  for (let t = 5; t < 60; t += 6) plates = numbered(plates, [a, c, d], t * minute).plates
+  expect([...numbered(plates, [a, c, d, one('e', 5)], 60 * minute).known.values()]).toEqual([1, 3, 4, 2])
+  // in the background it is the job that stays, and its process may be another
+  const job = (pid: number) => one('j', pid, { isBackground: true, job: 'ab12' })
+  const night = numbered(first.plates, [a, job(9)], minute)
+  const again = numbered(night.plates, [a, job(77)], minute)
+  expect(again.known.get('j')).toBe(night.known.get('j') as number)
+  // two that were given the same, or words of somebody else
+  const two = { number: 2, at: 0 }, odd = { '1 10': two, '2 20': two, x: 7, y: { number: -1, at: 0 } }
+  expect([...numbered(odd, [a, b], 0).known.values()].sort()).toEqual([1, 2])
 })
 
 test('whoever wants less motion gets a hall that stands still', () => {

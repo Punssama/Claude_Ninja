@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.0-windows.2 (`windows/flow/.claude-plugin/plugin.json`), bản windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; hai chỗ sửa của windows.2 thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.1 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.1-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -168,6 +168,17 @@ Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể c�
 **Lỗi đã gặp và đã sửa, đừng để quay lại:** giữ `Enter` tự chọn đáp án đầu tiên của câu hỏi (vì thế câu hỏi cũng phải xác nhận); `Esc` để lại tiến trình `cat`. Cả hai có test trong `tests/needs.test.tsx`.
 
 **Chưa thử:** hai chỗ sửa đó trên Windows thật; giữ một việc đang hỏi hơn một giờ. Khi duyệt subagent từ xa, lệnh đi qua các bước kiểm tra hai lần, nên hook `PreToolUse` riêng của người dùng có thể chạy hai lần (mới đọc từ code).
+
+### Nhiều phiên cùng lúc
+
+- **Một phiên, một số, ở mọi nơi.** Số trên áo ninja, trong thông báo, `/needs`, `/plist`, `/tell`, `/go` và lệnh `dojo` là cùng một số, ghi ở khóa `plates` trong `$.store` (`numbered` trong `hall/clans.ts`). Trước 0.18.1 mỗi cửa sổ tự đánh số, nên `/tell 4` có thể tới nhầm phiên.
+- Số đi theo tiến trình (phiên nền thì theo job), nên `/clear` không đổi số. Đóng cửa sổ 30 phút thì số đó mới được cấp lại.
+- Dojo chung chứa 7 ninja (`MOST_CLANS`). Đông hơn thì phiên đang chờ bạn được vào trước, rồi tới phiên đang làm, phiên nghỉ đứng ngoài.
+- Nhảy tới cửa sổ trên Hyprland thì đưa con trỏ chuột theo (`follow` trong `procs.ts`), trừ khi `input:follow_mouse` là 0. Không làm vậy thì con trỏ nằm ở cửa sổ bên cạnh, và nhích chuột là mất chỗ.
+- Claude Code tự gửi thông báo riêng "Claude needs your permission", không ghi tên phiên, mod không chặn được. Mở nhiều phiên thì nó che hết màn hình: đặt `preferredNotifChannel` là `notifications_disabled` (mục Notifications trong `/config`) để chỉ còn thông báo có tên của mod.
+- Muốn thử thông báo bằng script thì đừng gõ vào cửa sổ đang hỏi: có phím gõ là Claude Code coi như bạn đang nhìn nó. Giao việc qua `/tell`.
+
+Đã thử ngày 27/12/2026 (Linux, câu trả lời giả lập): 11 phiên, gồm 3 war, 5 cửa sổ thường, 3 phiên nền. 14 việc hỏi cùng lúc và 22 việc tới dồn dập đều được trả lời đúng từ một chỗ, không lệnh nào chạy hai lần. Tắt ngang, đóng, `/clear`, dừng từ `/plist`, kéo ninja ra cửa đều chỉ ảnh hưởng đúng phiên đó. Khoảng 1,1 GB RAM cho 11 phiên.
 
 ### War
 

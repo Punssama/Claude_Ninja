@@ -2,7 +2,7 @@
 // file with what they are at, and a transcript; both are only read, and only while somebody looks.
 import type { EngineInterface } from 'claude-code'
 
-import { gather, number, roll } from './clans'
+import { gather, number, numbered, PLATES, roll } from './clans'
 import type { Clan, Roll } from './clans'
 import { news } from './deeds'
 import type { WarNews } from './deeds'
@@ -36,10 +36,20 @@ async function around($: EngineInterface): Promise<{ files: Files; config: strin
   return { files, config, own, sessions }
 }
 
+/** Gives everybody the number that all windows know them by. */
+async function plated($: EngineInterface, sessions: readonly Session[]): Promise<void> {
+  try {
+    const { plates, known, isNews } = numbered(await $.store.get(PLATES), sessions, await $.clock.now())
+    kept.known.clear()
+    for (const [id, n] of known) kept.known.set(id, n)
+    if (isNews) await $.store.set(PLATES, plates)
+  } catch { number(kept.known, sessions) /* the store cannot be read now */ }
+}
+
 /** The open windows and their numbers, without reading what they are at. */
 export async function openNow($: EngineInterface): Promise<{ own: string; sessions: Session[]; numbers: ReadonlyMap<string, number> }> {
   const { own, sessions } = await around($)
-  number(kept.known, sessions)
+  await plated($, sessions)
   return { own, sessions, numbers: kept.known }
 }
 
@@ -52,7 +62,7 @@ export async function listed($: EngineInterface): Promise<{
   asked: ReadonlyMap<string, string>
 }> {
   const { files, config, own, sessions } = await around($)
-  number(kept.known, sessions)
+  await plated($, sessions)
   const asked = new Map<string, string>()
   for (const session of sessions) {
     const { file } = await transcriptOf(files, config, session)
@@ -101,6 +111,7 @@ Promise<ReadonlyMap<string, WarNews>> {
 /** Everybody in the hall, this window among them. */
 export async function clansNow($: EngineInterface): Promise<Clan[]> {
   const { files, config, own, sessions } = await around($)
+  await plated($, sessions)
   const others = await warsNow($, sessions)
   const clans = await gather(kept, files, config, sessions, await $.clock.now(), { id: own, news }, FIRST, others)
   // its own goes by one name all along, so that it does not leave and come again once it is told which it is
