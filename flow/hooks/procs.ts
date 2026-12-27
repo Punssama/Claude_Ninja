@@ -172,7 +172,8 @@ export function laid(
 ): { lines: Line[]; top: number } {
   const tall = rows - HEAD - FOOT >= procs.length * 2 ? 2 : 1
   const room = Math.max(1, Math.floor((rows - HEAD - FOOT - (tall === 1 ? 1 : 0)) / tall))
-  const at = Math.max(0, procs.findIndex(p => p.id === view.selected))
+  const chosen = procs.findIndex(p => p.id === view.selected)
+  const at = chosen >= 0 ? chosen : view.top // with none chosen it stays where it is
   const top = Math.max(0, Math.min(view.top, at, procs.length - room), at - room + 1)
   const working = procs.filter(p => p.status === 'busy').length
   const lines: Line[] = [

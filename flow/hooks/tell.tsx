@@ -24,6 +24,6 @@ export function tell(on: On): void {
     const sent = await $.session.send({ to: { sessionId: to.id }, text: message }).catch((error: unknown) => ({ isDelivered: false as const, reason: String(error) }))
     const words = message.replace(/\s+/g, ' ')
     const quoted = words.length > 60 ? `${words.slice(0, 59)}…` : words
-    return say(sent.isDelivered ? `Sent to ${digits} ${nameOf(to)}: “${quoted}”. Its answer stays in that window.` : `Not sent to ${digits} ${nameOf(to)}: ${sent.reason}`)
+    return say(sent.isDelivered ? `Sent to ${digits} ${nameOf(to)}: “${quoted}”. It answers there, and may write back to you here.` : `Not sent to ${digits} ${nameOf(to)}: ${sent.reason}`)
   })
 }

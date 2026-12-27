@@ -174,6 +174,53 @@ test('/plist shows every session, stops only after a second k, and opens with En
 const textOf2 = (node: unknown): string => (typeof node === 'string' ? node
   : ((node as { children?: unknown[] }).children ?? []).map(textOf2).join(''))
 
+test('when the chosen session has ended, no other is chosen, and the same keys once more stop nothing', async ($, on) => {
+  const clock = mock.clock(on, { now: NOON })
+  mock.env(on, { HOME: '/home/me' })
+  mock.store(on, {})
+  const FILES: Record<string, string> = {}
+  for (const [n, id] of ['own', 'b', 'c', 'd'].entries()) {
+    FILES[`/home/me/.claude/sessions/${n + 1}.json`] = JSON.stringify({
+      pid: 11 * (n + 1), sessionId: id, cwd: `/home/me/${id}`, startedAt: n + 1, name: `talk ${id}`,
+      ...(id === 'own' ? { kind: 'interactive' } : { kind: 'bg', jobId: `job-${id}` }),
+    })
+  }
+  on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ID: 'own' } }))
+  on('fs.list', () => ({ value: Object.keys(FILES).map(p => ({ name: p.split('/').at(-1), kind: 'file' })) } as never))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.stat', (_, e) => (FILES[e.path] === undefined ? { deny: 'no such file' } : { value: { size: 9, mtimeMs: 1 } }) as never)
+  on('fs.read', (_, e) => ({ value: FILES[e.path] ?? '' }))
+  const ran: string[] = []
+  on('process.run', (_, e) => {
+    const [, what, job] = e.argv as string[]
+    if (what === 'stop') {
+      ran.push(job ?? '')
+      for (const path of Object.keys(FILES)) if (FILES[path]?.includes(`"${job}"`)) delete FILES[path]
+    }
+    return { value: { exitCode: 0, stdout: '', stderr: '' } } as never
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  await $.command.run({ command: 'plist', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 100 } } as never)
+  const ui = await $.ui.mount(PANE)
+  const seen = async () => textOf2(await ui.drawn({ in: 'list' }))
+  const press = async (...keys: string[]) => { for (const key of keys) await ui.key({ key, in: 'list' }) }
+  await press('down', 'k', 'k')
+  await clock.advance(2000)
+  expect(ran).toEqual(['job-c'])
+  expect(await seen()).toContain('Stopped talk c')
+  expect(await seen()).not.toContain('▸')
+  await press('k', 'k', 'return')
+  await clock.advance(2000)
+  expect(ran).toEqual(['job-c'])
+  // from there the arrows go to its neighbours
+  await press('down', 'k', 'k')
+  await clock.advance(2000)
+  expect(ran).toEqual(['job-c', 'job-d'])
+  await press('up')
+  expect(await seen()).toMatch(/▸ .*talk b/)
+  await ui.unmount()
+})
+
 test('a flick of which only the last message arrives still carries the ninja out of the door', async ($, on) => {
   const clock = mock.clock(on, { now: NOON })
   mock.env(on, { HOME: '/home/me', KITTY_WINDOW_ID: '1' })

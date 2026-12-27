@@ -555,6 +555,24 @@ test('it comes to life however long its first drawing takes', async ($, on) => {
   await ui.unmount()
 })
 
+test('a drawing that ends after the dojo was closed does not wake the hall', async ($, on) => {
+  on('ui.close', () => ({ value: undefined }) as never)
+  let held: Promise<void> | undefined, letGo = () => {}
+  on('state.get', { plugin: 'flow', key: 'room' }, async (_, e, next) => { await held; return next(e) })
+  const { ui, pass } = await entered($, on, () => ({}))
+  await pass(4)
+  expect(await pass(40)).toBeGreaterThan(0)
+  held = new Promise(done => { letGo = done })
+  const late = ui.redraw({ ...PANE.props, bodyColumns: 91 })
+  await $.command.run({ command: 'dojo', args: 'close', origin: { kind: 'composer' } } as never)
+  held = undefined
+  letGo()
+  await late
+  await pass(4)
+  expect(await pass(40)).toBe(0)
+  await ui.unmount()
+})
+
 test('docked, the hall stands beside the chat and leaves the keyboard to the prompt box', async ($, on) => {
   const { ui, pass, opened } = await entered($, on, () => ({}))
   await $.command.run({ command: 'dojo', args: 'dock', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 160 } } as never)

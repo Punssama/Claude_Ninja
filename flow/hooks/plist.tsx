@@ -26,7 +26,11 @@ let isReading = false
 const stopped = new Map<string, number>() // the sessions being stopped, and since when
 
 async function refresh($: EngineInterface, note?: string): Promise<void> {
-  if (isReading) return
+  if (isReading) {
+    // the look that is under way draws the list anew, but knows nothing of these words
+    if (note !== undefined) await update($, listing, was => ({ ...was, note }))
+    return
+  }
   isReading = true
   try {
     const { own, sessions, numbers, asked } = await listed($)

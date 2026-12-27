@@ -149,6 +149,9 @@ async function handled($: EngineInterface, hand: Hand | null, over: string | nul
   }
 }
 
+// how often the dojo was closed: a drawing that began before that says nothing of where it stands now
+let closings = 0
+
 export function gate(on: On): void {
   on('command.run', { command: DOJO }, async ($, e) => {
     const args = e.args.trim().normalize('NFC').toLowerCase()
@@ -176,8 +179,9 @@ export function gate(on: On): void {
     return { text: 'The dojo needs a window to open in.', isTextDisplayOnly: true }
   })
   on('ui.close', async ($, e, next) => {
+    if (e.id === DOJO) closings += 1
     const closed = await next(e)
-    if (e.id === DOJO) seated($, 'none')
+    if (e.id === DOJO) { closings += 1; seated($, 'none') }
     return closed
   })
 
@@ -186,12 +190,12 @@ export function gate(on: On): void {
       const { Text } = $.ui.resolve(e)
       return <Text>The ninja and its companions live in the terminal. Open the dojo there.</Text>
     }
-    const { Box, Button, Client, Image, Text } = $.ui.resolve(e)
+    const { Box, Button, Client, Image, Text } = $.ui.resolve(e), before = closings
     const choices = (await picks($)) ?? await recall($)
     const { bodyColumns: columns, scroll: { bodyRows: rows }, placement } = e.props
     const open = await roomNow($), isDock = open === 'prompt'
     const seat = seatOf(placement, rows)
-    seated($, seat)
+    if (before === closings) seated($, seat)
     if (seat === 'strip') {
       const { kanji, name } = ROOMS.find(r => r.room === open) ?? { kanji: '道場', name: 'Dojo' }, isWorking = (await claudeNow($)) === 'working'
       return (
@@ -254,7 +258,7 @@ export function gate(on: On): void {
           {tabs.length > 0 ? ways(below, 'click: another dojo') : <Box
             position="absolute" top={below} left={1} width={columns - 1} height={1}
           >
-            <Text wrap="truncate" color={C.faint}>{(words?.windows ?? 1) <= 1 ? '/dojo: every room · /dojo close: put the hall away' : has(choices, 'send') ? 'drag a ninja out of the door to stop it · /tell <n> <message>' : '/tell <number> <message> asks another window · or click its ninja'}</Text>
+            <Text wrap="truncate" color={C.faint}>{(words?.windows ?? 1) <= 1 ? '/dojo: every room · /dojo close: put the hall away' : picture === null ? '/tell <n> <message> asks another window · /plist stops one' : has(choices, 'send') ? 'drag a ninja out of the door to stop it · /tell <n> <message>' : '/tell <number> <message> asks another window · or click its ninja'}</Text>
           </Box>}
         </Box>
       )

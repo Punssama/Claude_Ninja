@@ -6,14 +6,19 @@ import { laid } from './procs'
 import type { Line, View } from './procs'
 
 export type Props = Listing & { columns: number; rows: number }
-const known = new WeakMap<object, { props: Props; view: View; lines: Line[] }>()
+type Mind = {
+  props: Props; view: View; lines: Line[]
+  /** Where the chosen one stood that has ended since. */
+  left: number | null
+}
+const known = new WeakMap<object, Mind>()
 
 const List: ClientModule<Props, number> = (props, surface) => {
   let mind = known.get(surface)
   if (mind === undefined) {
     const first = props.procs.find(p => !p.isOwn) ?? props.procs[0]
-    const made = {
-      props, view: { selected: first?.id ?? null, asking: null, top: 0 } as View, lines: [] as Line[],
+    const made: Mind = {
+      props, view: { selected: first?.id ?? null, asking: null, top: 0 }, lines: [], left: null,
     }
     mind = made
     known.set(surface, made)
@@ -22,6 +27,7 @@ const List: ClientModule<Props, number> = (props, surface) => {
     const choose = (id: string | null) => {
       if (id === null || (id === made.view.selected && made.view.asking === null)) return
       made.view = { ...made.view, selected: id, asking: null }
+      made.left = null
       again()
     }
     // a stop is asked for twice, so that one stray key ends nothing
@@ -42,7 +48,9 @@ const List: ClientModule<Props, number> = (props, surface) => {
       const { procs } = made.props
       const at = procs.findIndex(p => p.id === made.view.selected)
       if (key === 'up' || key === 'down') {
-        const to = Math.max(0, Math.min(procs.length - 1, at + (key === 'up' ? -1 : 1)))
+        // from the place of one that has ended, down is who has moved up into it
+        const from = at >= 0 ? at : (made.left ?? 0) - (key === 'down' ? 1 : 0)
+        const to = Math.max(0, Math.min(procs.length - 1, from + (key === 'up' ? -1 : 1)))
         choose(procs[to]?.id ?? null)
       } else if (key === 'return') act('open')
       else if (key === 'k' || key === 'x') act('stop')
@@ -65,12 +73,16 @@ const List: ClientModule<Props, number> = (props, surface) => {
       choose(line.id)
     })
   }
-  mind.props = props
-  const { procs } = props
-  // the one that was chosen is gone: the next in its place
-  if (!procs.some(p => p.id === mind.view.selected)) {
-    mind.view = { ...mind.view, selected: procs.find(p => !p.isOwn)?.id ?? null, asking: null }
+  const { procs } = props, { selected } = mind.view
+  if (!procs.some(p => p.id === selected)) {
+    // The one that was chosen has ended. No other is chosen for the person, or the same keys once more
+    // would stop a session they never looked at.
+    const at = mind.props.procs.findIndex(p => p.id === selected)
+    if (selected !== null && at >= 0) mind.left = at
+    const first = mind.left === null ? procs.find(p => !p.isOwn) ?? procs[0] : undefined
+    mind.view = { ...mind.view, selected: first?.id ?? null, asking: null }
   }
+  mind.props = props
   const { lines, top } = laid(props, mind.view, props.columns, props.rows)
   mind.lines = lines
   mind.view.top = top
