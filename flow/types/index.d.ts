@@ -77,6 +77,8 @@ export type WarSight = {
   isReviewed: boolean
   /** Other Claude processes that were called. */
   aids: number
+  /** With what the general thinks, as the plan says; an empty word is this window's own. */
+  general?: { model: string; effort: string }
 }
 /** `mission` is the task that was written behind `/dojo war`, if any. */
 export type WarTable = { plan: WarPlan; isGit: boolean; isDirty: boolean; mission?: string }

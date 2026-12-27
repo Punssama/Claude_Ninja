@@ -8,7 +8,7 @@ import { dashboard, rowsOf } from '../hooks/dashboard'
 import type { Cell } from '../hooks/dashboard'
 import { fresh, live } from '../hooks/live'
 import type { Now } from '../hooks/live'
-import { badge, JOLT, lacquer } from '../hooks/warpaint'
+import { badge, JOLT, lacquer, lead } from '../hooks/warpaint'
 import type { WarSight } from '../types'
 
 const paint = (color: string, text: string) => `\x1b[38;2;${color}m${text}\x1b[0m`
@@ -220,6 +220,31 @@ test('a failure still shows on the crimson frame, and a meter in need keeps its 
   expect(rest[1]!.filter(c => c.color === '#f38ba8')).toHaveLength(4)
 })
 
+test('it says with what the general really thinks, not what the window is set to', () => {
+  const row = (who: string, rest: string) => rowsOf(`│ ${who}${rest} │`)[0]!
+  const as = (who: string, rest: string, model: string, effort: string) => {
+    const line = row(who, rest), { length } = line
+    lead(line, { model, effort })
+    expect(line).toHaveLength(length)
+    return line.map(c => c.ch).join('')
+  }
+  const own = '\u{f0774} Opus 5.6   \u{f0787} xhigh', task = '\u{f046e} Reading      $1.00'
+  const far = `${' '.repeat(12)}${task}`
+  expect(as(own, far, 'opus', 'medium')).toContain('│ \u{f0774} Opus 5.6   \u{f1841} medium   ')
+  expect(as(own, far, 'sonnet', 'medium')).toContain('│ \u{f0680} Sonnet   \u{f1841} medium   ')
+  expect(as(own, far, 'opus', 'max')).toContain('Opus 5.6   \uf06d max   ')
+  // what the plan leaves to the window is the window's
+  expect(as(own, far, '', '')).toBe(row(own, far).map(c => c.ch).join(''))
+  expect(as(own, far, '', 'low')).toContain('Opus 5.6   \u{f09fc} low   ')
+  expect(as(own, `   ${task}`, '', 'medium')).toContain('│ \u{f0774} Opus   \u{f1841} medium')
+  // a model without an effort of its own, and what follows is no effort
+  expect(as('\u{f0774} Opus 5.6', `${' '.repeat(9)}${far}`, 'opus', 'medium')).toContain('Opus 5.6   \u{f1841} medium   ')
+  // where it is tight the version goes first, and what follows stays where it is
+  const tight = as(own, `   ${task}`, 'opus', 'medium')
+  expect(tight).toContain('│ \u{f0774} Opus   \u{f1841} medium')
+  expect(tight.indexOf('Reading')).toBe(row(own, `   ${task}`).map(c => c.ch).join('').indexOf('Reading'))
+})
+
 /** A dashboard with a war on, as the engine asks for it, and the parts switched off in the dojo. */
 const mounted = (on: On, off: string[]) => {
   mock.clock(on, { now: 1_000_000 })
@@ -246,4 +271,13 @@ test('and leaves it out when its look is switched off', async ($, on) => {
   const drawn = JSON.stringify(await ui.drawn())
   expect(drawn).toContain('Reading')
   expect(drawn).not.toContain('戦')
+})
+
+test('the badge keeps its distance where the words have grown and no task is there', () => {
+  const line = `│ \u{f0680} Sonnet 5   \u{f09fc} low${' '.repeat(26)}$1.00 │`, wide = [...line].length
+  const rule = '─'.repeat(9), rest = '─'.repeat(wide - 22)
+  const rows = rowsOf([`╭${rule}┬${rule}┬${rest}╮`, `│${' '.repeat(wide - 2)}│`, `├${rule}┴${rule}┴${rest}┤`, line, `╰${'─'.repeat(wide - 2)}╯`].join('\n'))
+  const general = { model: '', effort: 'medium' }
+  const drawn = said(live(rows, fresh(), { ...REST, war: { ...WAR, general } }))[3]
+  expect(drawn).toContain('medium   戦')
 })

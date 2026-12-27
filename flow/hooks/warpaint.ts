@@ -4,6 +4,7 @@
 import type { WarMode, WarSight } from '../types'
 import type { Cell } from './cells'
 import { C, mix } from './paint'
+import { spelled } from './war/plan'
 
 const LACQUER = '#a3303f', GILT = '#d6a24a' // dark, so that a jolt and a meter in need outshine it
 const HOT = '#ff3d55', STEEL = '#f4f6ff', VIOLET = '#cba6f7'
@@ -45,6 +46,60 @@ export function badge(war: WarSight, room: number): Cell[] | null {
   }
   forms.push(joined(sign, mode), sign)
   return forms.find(form => form.length <= room) ?? null
+}
+
+// ---------- who leads ----------
+type Force = NonNullable<WarSight['general']>
+// the signs and colors of statusline.cjs, which draws the same for this window
+const PEN = '#bac2de'
+const MODELS: Record<string, [string, string]> = {
+  haiku: ['\uedf8 ', '#a6e3a1'], sonnet: ['\u{f0680}', '#89b4fa'],
+  opus: ['\u{f0774}', VIOLET], fable: ['\ueeb6 ', '#f5c2e7'],
+}
+const EFFORTS: Record<string, [string, string]> = {
+  low: ['\u{f09fc}', '#9399b2'], medium: ['\u{f1841}', '#74c7ec'], high: ['\u{f04e5}', '#89b4fa'],
+  xhigh: ['\u{f0787}', VIOLET], max: ['\uf06d', '#f5c2e7'],
+}
+const GAP = 3 // blanks between the parts of that row, and the least before what follows
+const inks = (text: string, color: string): Cell[] => [...text].map(ch => ({ ch, color }))
+const marked = ([icon, color]: [string, string], word: string): Cell[] =>
+  [...inks(icon, color), { ch: ' ' }, ...inks(word, PEN)]
+const blank = (count: number): Cell[] => Array.from({ length: count }, () => ({ ch: ' ' }))
+const textOf = (part: readonly Cell[]): string => part.map(c => c.ch).join('')
+
+/** The words of a row from `from` up to a gap. */
+function partAt(row: readonly Cell[], from: number): Cell[] {
+  let to = from
+  while (to < row.length - 2 && !row.slice(to, to + GAP).every(c => c.ch === ' ')) to++
+  return row.slice(from, to)
+}
+/**
+ * The model and the effort at the beginning of the row, made those the general really has: Claude Code
+ * tells the dashboard what this window is set to, and nothing of what the war asks for instead. Gives
+ * the cell after its last word.
+ */
+export function lead(row: Cell[], general: Force | undefined): number {
+  if (general === undefined) return 0
+  const from = 2, model = partAt(row, from) // past the frame and a blank
+  const next = partAt(row, from + model.length + GAP)
+  const effort = /^\S+ (?:low|medium|high|xhigh|max)$/.test(textOf(next)) ? next : []
+  let until = from + model.length + (effort.length > 0 ? GAP + effort.length : 0)
+  while (row[until]?.ch === ' ') until++
+  // one the plan leaves to this window is known by this window's own name for it
+  const said = textOf(model).toLowerCase()
+  const name = general.model !== '' ? general.model
+    : Object.keys(MODELS).find(family => said.includes(family)) ?? ''
+  const sign = MODELS[name], might = EFFORTS[general.effort]
+  const short = sign === undefined ? model : marked(sign, spelled({ model: name, effort: '' }))
+  // that name says the version too
+  const long = said.includes(name) ? model : short
+  const force = might === undefined ? effort : marked(might, general.effort)
+  const forms = [long, short].map(who =>
+    (force.length > 0 ? [...who, ...blank(GAP), ...force] : who))
+  // where there is no room for both, nothing is better than what is not true
+  const form = [...forms, force].find(cells => cells.length <= until - GAP - from) ?? []
+  row.splice(from, until - from, ...form, ...blank(until - from - form.length))
+  return from + form.length
 }
 
 // ---------- what changed ----------

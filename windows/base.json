@@ -1,5 +1,5 @@
 {
-  ".claude-plugin/plugin.json": "9c6dcb2654efcd0e5e6cc55909c42f7cf5fcbfbaa390607c49bbaf585cf68468",
+  ".claude-plugin/plugin.json": "5820460a88ee510a3c44ff48a11c39250009616cd5d53b6b22c05f73ee96fdae",
   "hooks/arrive.ts": "9e9bd1542c749d07359978da0e2ba77836e664eeadcd08ab71a050ba720fae1e",
   "hooks/beside.ts": null,
   "hooks/easel.ts": null,
@@ -22,8 +22,8 @@
   "tests/pieces.test.tsx": null,
   "tests/procs.test.tsx": "602a5dffd4f965e8b7b8b99cd3bb7f674905e113cfc68c9eef80d12570d3579f",
   "tests/venues.test.tsx": "92cc985d5e4268d17ea719f35d826338e3d5e328b6872f98228ab8dc0eccf7c1",
-  "tests/war.test.tsx": "494cbfaf85c3e57c8caf68476ec88ad03b2d63470e264d9a6a0fbac28eddc466",
-  "types/index.d.ts": "f95e32170b564fc1006b509f8835c5297f27767a3efada52338ba9906735e12e",
+  "tests/war.test.tsx": "f7febe0104907028632ae86f3a71a17e12519340d9c7b21f8544cb5d0341bc32",
+  "types/index.d.ts": "1cbe15dfa477852291ed4f0ff451282483b6132aa14ecb74161392350b4eed20",
   "viewer/feed.ts": "afb18d43c2bc0a2067b67a38f3178eb73a16b5c5f1860a10706e2e40be124be9",
   "viewer/main.ts": "28c5026d127960ca87bdb5ccea85287fb07c22393e7a7bc209f5a00b889aa0cf"
 }
