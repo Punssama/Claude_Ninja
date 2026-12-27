@@ -220,12 +220,11 @@ test('a failure still shows on the crimson frame, and a meter in need keeps its 
   expect(rest[1]!.filter(c => c.color === '#f38ba8')).toHaveLength(4)
 })
 
-test('it says with what everybody really fights, not what the window is set to', () => {
+test('it says with what the general really thinks, not what the window is set to', () => {
   const row = (who: string, rest: string) => rowsOf(`│ ${who}${rest} │`)[0]!
   const as = (who: string, rest: string, model: string, effort: string) => {
     const line = row(who, rest), { length } = line
-    const none = { model: '', effort: '' }
-    expect(lead(line, { general: { model, effort }, soldier: none, reviewer: none })).toBe(false)
+    lead(line, { model, effort })
     expect(line).toHaveLength(length)
     return line.map(c => c.ch).join('')
   }
@@ -243,22 +242,6 @@ test('it says with what everybody really fights, not what the window is set to',
   const tight = as(own, `   ${task}`, 'opus', 'medium')
   expect(tight).toContain('│ \u{f0774} Opus   \u{f1841} medium')
   expect(tight.indexOf('Reading')).toBe(row(own, `   ${task}`).map(c => c.ch).join('').indexOf('Reading'))
-
-  const forces = {
-    general: { model: 'opus', effort: 'medium' }, soldier: { model: 'sonnet', effort: 'medium' },
-    reviewer: { model: 'opus', effort: 'medium' },
-  }
-  const wide = row(own, `${' '.repeat(28)}${task}`)
-  expect(lead(wide, forces)).toBe(true)
-  expect(wide.map(c => c.ch).join('')).toContain('Opus 5.6   \u{f1841} medium   兵 Sonnet medium   ')
-  const less = row(own, `${' '.repeat(20)}${task}`) // the soldiers are worth more than the version
-  expect(lead(less, forces)).toBe(true)
-  expect(less.map(c => c.ch).join('')).toContain('Opus   \u{f1841} medium   兵 Sonnet medium   ')
-  expect(badge({ ...WAR, forces }, 60, true)?.map(c => c.ch).join('')).toBe('戦 侍 兵 2/4 目 Opus medium')
-  expect(words({ forces }, 60)).toBe('戦 侍 兵 2/4 Sonnet medium 目 Opus medium')
-  expect(words({ forces }, 30)).toBe('戦 侍 兵 2/4 Sonnet medium 目')
-  expect(words({ forces }, 20)).toBe('戦 侍 兵 2/4 目')
-  expect(words({ forces, hasMetsuke: false }, 60)).toBe('戦 侍 兵 2/4 Sonnet medium')
 })
 
 /** A dashboard with a war on, as the engine asks for it, and the parts switched off in the dojo. */

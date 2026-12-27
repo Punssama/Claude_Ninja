@@ -21,7 +21,7 @@ import {
   SOLDIER,
   soldierOrders,
 } from './war/orders'
-import { CALLED, FIRST, forces, named, shapedPlan, spelled } from './war/plan'
+import { CALLED, FIRST, forces, shapedPlan, spelled } from './war/plan'
 import type { Force } from './war/plan'
 
 const PANE = 'war'
@@ -111,7 +111,7 @@ async function showWar($: EngineInterface, now: Campaign | null): Promise<void> 
           hasMetsuke: forces(now.plan).reviewer.model !== '',
           isReviewed: out[REVIEWER].size > 0,
           aids: now.aids.length,
-          forces: forces(now.plan),
+          general: forces(now.plan).general,
         }
   if (JSON.stringify(await read($, sight)) === JSON.stringify(next)) return
   await update($, sight, () => next)
@@ -157,17 +157,20 @@ function tellWar($: EngineInterface, now: Campaign | null): void {
   }
   const aids = now.aids.length === 0 ? '' : ` · ${now.aids.length} more Claude`
   const { mode, count } = now.plan
-  const { general, soldier } = forces(now.plan)
-  // a ready plan is known by its name, one of the person's own by who leads
-  const by =
-    mode !== 'advanced' ? CALLED[mode] : general.model === '' ? '' : `${spelled(general)} leads`
+  const { general, soldier, reviewer } = forces(now.plan)
+  // who fights with what, each by its name: the dashboard has room for the general's alone
+  const who = [
+    mode === 'advanced' ? '' : CALLED[mode],
+    spelled(general) === '' ? '' : `General ${spelled(general)}`,
+    `Soldiers ${out[SOLDIER].size}/${count} ${spelled(soldier)}`,
+    reviewer.model === '' ? ''
+      : `Metsuke ${spelled(reviewer)}${out[REVIEWER].size > 0 ? ', at work' : ''}`,
+  ].filter(word => word !== '').join(' · ')
   $.ui.status(
     now.stage === 'armed'
       ? `戦 War · ${now.isIdle ? 'idle · write the next task' : 'write the task'}`
         + ' · /dojo war changes or ends it'
-      : `戦 War${by === '' ? '' : ` · ${by}`} · `
-        + `${out[SOLDIER].size}/${count} ${named(soldier.model)} `
-        + `out${out[REVIEWER].size > 0 ? ' · Metsuke at work' : ''}${aids}`,
+      : `戦 War · ${who}${aids}`,
   )
 }
 /** What there is to know of the war, to all who show it. */

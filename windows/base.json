@@ -22,8 +22,8 @@
   "tests/pieces.test.tsx": null,
   "tests/procs.test.tsx": "602a5dffd4f965e8b7b8b99cd3bb7f674905e113cfc68c9eef80d12570d3579f",
   "tests/venues.test.tsx": "92cc985d5e4268d17ea719f35d826338e3d5e328b6872f98228ab8dc0eccf7c1",
-  "tests/war.test.tsx": "36b69f83a3666dfc0b0f2d1e0d3d49e536424459e2fd2e3ea09b58fbd2db1551",
-  "types/index.d.ts": "47496b2619ae9ef918f538836a541716455643746eacaf21d49b38b605365182",
+  "tests/war.test.tsx": "f7febe0104907028632ae86f3a71a17e12519340d9c7b21f8544cb5d0341bc32",
+  "types/index.d.ts": "1cbe15dfa477852291ed4f0ff451282483b6132aa14ecb74161392350b4eed20",
   "viewer/feed.ts": "afb18d43c2bc0a2067b67a38f3178eb73a16b5c5f1860a10706e2e40be124be9",
   "viewer/main.ts": "28c5026d127960ca87bdb5ccea85287fb07c22393e7a7bc209f5a00b889aa0cf"
 }

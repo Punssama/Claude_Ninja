@@ -343,7 +343,7 @@ test('a war at rest is changed at its table, and the general hears of it', async
   expect(await step($, army.sent)).toEqual(['opus', 'max'])
   await send($, 'soldier')
   expect(JSON.stringify(await send($, 'soldier'))).toContain('All 1 are out')
-  expect(army.stated.at(-1)).toContain('Oni · 1/1 Opus out')
+  expect(army.stated.at(-1)).toContain('Oni · General Opus max · Soldiers 1/1 Opus xhigh · Metsuke Opus max')
   const shown = army.toasts.length
   await command($, 'war') // a soldier is out: the general waits, and does not rest
   expect(army.toasts.length).toBe(shown + 1)
@@ -361,9 +361,7 @@ test('the war is shown as it goes, and taken down however it ends', async ($, on
   await Promise.all([send($, 'soldier'), send($, 'soldier')])
   await army.clock.advance(0)
   expect(army.sights.at(-1)).toMatchObject({ stage: 'fighting', out: 2, isReviewed: false })
-  expect(army.sights.at(-1)).toMatchObject({ forces: {
-    general: { model: 'opus', effort: 'medium' }, soldier: { model: 'sonnet', effort: 'medium' },
-  } }) // the dashboard hears of it nowhere else
+  expect(army.sights.at(-1)).toMatchObject({ general: { model: 'opus', effort: 'medium' } })
   // and the other windows are told who is out, one word for each change
   expect(army.posts[0]).toEqual({ stage: 'armed', parts: [] })
   const parts = [['b1', 'soldier'], ['b2', 'soldier']]
@@ -433,7 +431,7 @@ for (const mode of ['eco', 'medium', 'max'] as const)
     await send($, 'metsuke')
     expect(army.spawned).toEqual([soldier[0], reviewer[0]])
     const called = CALLED[mode]
-    expect(army.stated.join('\n')).toContain(`戦 War · ${called} · 1/4 `)
+    expect(army.stated.join('\n')).toContain(`戦 War · ${called} · General `)
   })
 
 test('in advanced what is left to this window is not sent', async ($, on) => {
@@ -445,7 +443,7 @@ test('in advanced what is left to this window is not sent', async ($, on) => {
   ])
   await write($, 'go')
   expect(await step($, army.sent)).toEqual(['own', 'low'])
-  expect(army.stated.at(-1)).toContain('戦 War · 0/4 Sonnet out')
+  expect(army.stated.at(-1)).toContain('戦 War · Soldiers 0/4 Sonnet')
 })
 
 test('in advanced each role has the model and effort that were picked', async ($, on) => {
@@ -466,7 +464,7 @@ test('in advanced each role has the model and effort that were picked', async ($
   ])
   await write($, 'go')
   expect(await step($, army.sent)).toEqual(['opus', 'max'])
-  expect(army.stated.at(-1)).toContain('戦 War · Opus max leads · 0/4 Haiku out')
+  expect(army.stated.at(-1)).toContain('戦 War · General Opus max · Soldiers 0/4 Haiku')
   // the general's model and effort go each on its own
   army.left('fighting', { ...FIRST, mode: 'advanced', generalEffort: 'high' })
   expect(await step($, army.sent)).toEqual(['own', 'high'])
@@ -496,7 +494,7 @@ test('a war begun before there were modes goes on as it was picked', async ($, o
   await send($, 'soldier')
   await send($, 'metsuke')
   expect(army.spawned).toEqual(['sonnet', 'opus'])
-  expect(army.stated.join('\n')).toContain('戦 War · 1/2 Sonnet out')
+  expect(army.stated.join('\n')).toContain('戦 War · Soldiers 1/2 Sonnet')
   army.left('fighting', { ...old, general: 'fable' })
   expect(await step($, army.sent)).toEqual(['fable', 'low'])
 })
@@ -638,7 +636,7 @@ test('a war keeps its limits, asks before another Claude, ends with the report',
   expect(all.filter(one => one.deny === undefined).length).toBe(2)
   expect(models).toEqual(['sonnet', 'sonnet']) // as picked, whatever the general asks for
   expect((await send('general-purpose')).deny).toContain('flow:soldier')
-  expect(stated.at(-1)).toContain('戦 War · Samurai · 2/2 Sonnet out')
+  expect(stated.at(-1)).toContain('戦 War · Samurai · General Opus medium · Soldiers 2/2 Sonnet medium · Metsuke Opus medium')
   await over('a1')
   expect((await send('flow:soldier')).deny).toBeUndefined()
 

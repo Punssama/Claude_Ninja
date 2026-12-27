@@ -124,7 +124,7 @@ flow/                     MOD (Linux, macOS)
 | Quản lý session | `/plist`, kéo ninja ra cửa |
 | Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài; bấm để nhảy tới |
 | War | Claude là tướng, chia việc cho lính (subagent), Metsuke duyệt, tướng báo cáo |
-| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số, model và effort thật của từng vai; tắt trận thì về như cũ |
+| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số, model và effort thật của tướng (cả ba vai thì ở dòng `flow: 戦 War` phía trên); tắt trận thì về như cũ |
 | Nhiều dojo | Mỗi trận một doanh trại chỉ có người của trận đó; các cửa sổ khác ở Dojo chung. Có từ hai dojo thì hiện tab |
 | Lặt vặt | Theme Samurai, thời tiết, chữ chờ, vạch đỏ ở prompt, tiêu đề khối code |
 
@@ -185,7 +185,7 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 - `/clear` xóa `$.state` nhưng giữ biến của module: thứ cần giữ thì đọc ở `session.end` rồi ghi lại sau đó (`register.tsx`).
 - Sau khi nạp lại, biến của module mất, `$.state` còn (có thể do bản cũ ghi): đọc cẩn thận.
 - Client đang mở được gọi một lần với props cũ sau khi nạp lại; đổi hình dạng props thì đổi `key`.
-- Dashboard chỉ nhận model và `/effort` của cửa sổ: không biết mức mà `turn.step` đặt cho từng lượt, cũng không biết đang xem tab của subagent nào. Khi có war, `lead` và `badge` trong `warpaint.ts` lấy từ plan (`warSight.forces`).
+- Dashboard chỉ nhận model và `/effort` của cửa sổ: không biết mức mà `turn.step` đặt cho từng lượt, cũng không biết đang xem tab của subagent nào. Khi có war, `lead` trong `warpaint.ts` lấy của tướng từ plan (`warSight.general`), còn `tellWar` trong `war.tsx` ghi đủ ba vai.
 - StatusLine chỉ chứa Box, Text, Link, không có Client.
 - Một Client vẽ tối đa 100000 ký tự (cây JSON); chữ trong cả một Pane cũng có giới hạn tương tự, phần thừa bị cắt và chỉ có một dòng WARN trong `--debug-file`.
 - Client tự vẽ thì xóa cả vùng của nó, kể cả tranh bên dưới.
