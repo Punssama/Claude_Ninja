@@ -54,7 +54,8 @@ Pick<Posted, 'kind' | 'tool' | 'text' | 'options'> {
   const text = plain(tool === 'ExitPlanMode' && isText(input.plan) ? input.plan : told(tool, input))
   const isLong = text.length > MOST
   return {
-    kind: isLong || tool === 'ExitPlanMode' ? 'other' : 'permission', tool: plain(tool), options: [],
+    kind: isLong || tool === 'ExitPlanMode' ? 'other' : 'permission', options: [],
+    tool: tool === 'ExitPlanMode' ? 'Plan' : plain(tool),
     text: isLong ? `${text.slice(0, MOST)}\n… and more than can be shown here` : text,
   }
 }

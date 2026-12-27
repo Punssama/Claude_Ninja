@@ -1,5 +1,5 @@
 {
-  ".claude-plugin/plugin.json": "aded6d78de1611df3854dd4d02a3ac817d471982936f0aa7dce81331ff1518bb",
+  ".claude-plugin/plugin.json": "97ea755cf170e4f736b8609e5dfc989f849778f94acceb3ddedabc39dbde2f0b",
   "hooks/alert.ts": "2102b836157b6b48640516fc0265bf4a18e336522f0aca082fd93cb3674e18db",
   "hooks/arrive.ts": "9e9bd1542c749d07359978da0e2ba77836e664eeadcd08ab71a050ba720fae1e",
   "hooks/beside.ts": null,
