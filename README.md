@@ -34,9 +34,11 @@ Khi bạn cuộn lên đọc lại, ninja và thú niệm chú biến mất đ�
 - **Claude Code** bản mới, có hỗ trợ mod (đã thử với `2.1.358`; cũ hơn thì chạy `claude update`).
 - **Node.js 22.15+** cho dashboard và lệnh `dojo`. Node cài từ kho Ubuntu/Debian cần thêm `sudo apt install node-typescript` để chạy `dojo`.
 - Terminal hỗ trợ truecolor. **Nerd Font** để thấy icon trên dashboard.
-- Hình ảnh trong sảnh tập Dojo cần terminal có **kitty graphics** (kitty, Ghostty). Terminal khác vẫn thấy ninja và thú vẽ bằng ký tự, còn sảnh tập được thay bằng các thẻ vẽ bằng ký tự.
+- Hình ảnh trong sảnh tập Dojo cần terminal có **kitty graphics** (kitty, Ghostty), hoặc **Windows Terminal 1.22 trở lên** trên Windows. Terminal khác vẫn thấy ninja và thú vẽ bằng ký tự, còn sảnh tập được thay bằng các thẻ vẽ bằng ký tự.
 
-Đã chạy thử trên Linux với kitty. Script cài cho Windows mới thử bằng PowerShell 7 trên Linux, chưa thử trên máy Windows hay macOS thật.
+- Trên Windows: **PowerShell 7 trở lên** (`pwsh`). Windows PowerShell 5.1 có sẵn trong máy không được hỗ trợ.
+
+Đã chạy thử trên Linux với kitty, và trên Windows 11 với Windows Terminal. Chưa thử trên macOS.
 
 ## Cài đặt
 
@@ -48,13 +50,17 @@ cd Claude_Ninja
 ./install.sh
 ```
 
-### Windows (PowerShell)
+### Windows (PowerShell 7)
+
+Chưa có PowerShell 7 thì cài bằng `winget install Microsoft.PowerShell`, rồi mở **PowerShell 7** và chạy:
 
 ```powershell
 git clone https://github.com/Punssama/Claude_Ninja.git
 cd Claude_Ninja
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+pwsh -ExecutionPolicy Bypass -File .\install.ps1
 ```
+
+Trước khi cài, bạn nên đọc [lưu ý và hạn chế trên Windows](#windows-lưu-ý-và-hạn-chế).
 
 Mở terminal mới, chạy `claude`, rồi gõ `/dojo`.
 
@@ -69,6 +75,31 @@ Script làm bốn việc: chép mod vào `~/.claude/skills/flow`, chép theme v�
 
 **Cập nhật:** `git pull` rồi chạy lại script cài.
 
+### Gỡ cài đặt
+
+Chạy trong thư mục đã clone (đã xóa thì clone lại).
+
+Linux và macOS:
+
+```bash
+./uninstall.sh
+```
+
+Windows (PowerShell 7):
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+Script gỡ mod, trả `theme` và `statusLine` trong `settings.json` về như trước khi cài, và bỏ lệnh `dojo` cùng `claude --dojo` khỏi file cấu hình shell. Những gì bị gỡ được cất trong `~/.claude/claude-ninja/backup`.
+
+Cấp bậc, thành tích và lựa chọn của bạn vẫn còn, để cài lại là có ngay. Muốn xóa sạch thì xóa thêm:
+
+- Thư mục `~/.claude/claude-ninja` (bản sao lưu).
+- Các file `~/.claude/plugins/store/flow_*.json` (cấp bậc, thành tích, lựa chọn).
+
+Nếu bạn cài bằng `/plugin install` thì gỡ bằng `/plugin uninstall flow` trong Claude Code.
+
 ### Chỉ cài mod (không theme, dashboard, lệnh shell)
 
 Gõ trong Claude Code:
@@ -79,6 +110,37 @@ Gõ trong Claude Code:
 
 Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 
+Trên Windows đừng dùng cách này: nó cài bản gốc, không có phần dành cho Windows.
+
+### Windows: lưu ý và hạn chế
+
+Phần dành cho Windows nằm riêng trong [`windows/`](windows/README.md), `install.ps1` tự ghép vào khi cài. Đã thử với Windows 11, Windows Terminal 1.25, PowerShell 7.5 và Claude Code 2.1.358.
+
+| Phần | Trên Windows |
+| --- | --- |
+| Ninja, thú, trang phục, dashboard, màu | Có |
+| `/dojo`, `/dojo dock`, `claude --dojo`, `dojo` | Có, đủ tranh như trên Linux, trong Windows Terminal 1.22 trở lên |
+| `/plist` | Xem, dừng session và cột RAM: có. Nhảy tới session đang có cửa sổ: chưa |
+| Kéo ninja ra cửa để dừng | Có. Mình mới thử nhấc lên và thả xuống, còn dừng session thì đã thử qua `/plist` |
+| `/tell` | Có |
+| `/dojo war` | Có, nếu giữ **One shared folder** (mặc định). Đã chạy một trận thật với ba lính cùng lúc |
+| Bấm vào thông báo, `/go` | Chưa đưa bạn tới cửa sổ được |
+
+**Lưu ý**
+
+- Không cần cài thêm terminal nào. Windows 11 có sẵn Windows Terminal; bấm mũi tên cạnh tab rồi chọn **About** để xem phiên bản.
+- `/dojo dock` và `claude --dojo` chia đôi cửa sổ Windows Terminal: Claude bên trái, Dojo ở ô riêng bên phải. `/dojo close` cất ô đó đi, thoát Claude thì nó cũng tự đóng. Bấm chuột vào ô nào thì gõ phím ở ô đó.
+- Khi `/dojo` mở toàn màn hình, một tiến trình PowerShell nhỏ chạy kèm để vẽ tranh, tốn khoảng 80 MB RAM và vài phần trăm một nhân CPU. Nó tự tắt sau khi bạn đóng Dojo.
+- Cài từ bản cũ hơn thì chỉ cần chạy lại script. Nó cũng dọn phần đã thêm vào profile của PowerShell 5.1, nếu có.
+
+**Hạn chế**
+
+- Trong cửa sổ console kiểu cũ, Windows Terminal trước 1.22, hoặc máy không cho PowerShell chạy mã, `/dojo` được vẽ bằng ký tự và mờ hơn tranh. Lệnh `dojo` thì cần terminal hiện được ảnh.
+- `/dojo war`: chưa dùng được mỗi lính một git worktree, và tướng chưa gọi thêm được tiến trình Claude khác.
+- Tranh trong Claude dựa vào cách Claude Code 2.1.358 vẽ màn hình, nên một bản Claude Code mới có thể làm hỏng. Hình bị lỗi thì đổi cỡ cửa sổ, hoặc đóng rồi mở lại Dojo.
+- Ô Dojo mở trong cửa sổ Windows Terminal bạn dùng gần nhất. Chuyển sang cửa sổ khác ngay lúc `claude --dojo` đang khởi động thì ô có thể mở ở cửa sổ đó: gõ `/dojo close` rồi `/dojo dock` để mở lại.
+- Chưa thử trên Windows 10.
+
 ## Lệnh
 
 ### Ở terminal
@@ -87,7 +149,7 @@ Chọn **một** trong hai cách cài. Cài cả hai thì mod chạy hai lần.
 | --- | --- |
 | `claude` | Claude Code như thường, có giao diện ninja |
 | `claude --dojo` | Mở Claude với Dojo ghép cạnh ô prompt. Kèm được các flag khác, ví dụ `claude --dojo --model opus` |
-| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Có trận war đang chạy thì hỏi bạn muốn xem dojo nào trước. Chỉ để xem, trừ khi bạn kéo một ninja ra cửa để dừng nó. Cần kitty hoặc Ghostty, không chạy trong tmux |
+| `dojo` | Sảnh tập toàn màn hình ở một cửa sổ riêng, gom mọi cửa sổ Claude đang chạy. Có trận war đang chạy thì hỏi bạn muốn xem dojo nào trước. Chỉ để xem, trừ khi bạn kéo một ninja ra cửa để dừng nó. Cần kitty, Ghostty hoặc Windows Terminal, không chạy trong tmux |
 
 ### Trong Claude Code
 
@@ -145,7 +207,7 @@ Sân đổi theo mùa và giờ thật: hoa anh đào, đom đóm, lá phong, ho
 
 ## `claude --dojo`: ra lệnh cho các cửa sổ
 
-Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110 cột thì nằm bên phải, hẹp hơn thì nằm ngay trên), nên menu `/`, `@file` và lịch sử dùng như bình thường.
+Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110 cột thì nằm bên phải, hẹp hơn thì nằm ngay trên), nên menu `/`, `@file` và lịch sử dùng như bình thường. Trên Windows Terminal, Dojo là một ô riêng ở bên phải cửa sổ.
 
 ![Dojo ghép cạnh ô prompt](docs/screenshots/prompt.png)
 
@@ -163,7 +225,7 @@ Tắt giao diện đi (ví dụ với một session trong `claude agents`) thì 
 - Thả ở cửa là dừng ngay, không hỏi lại. Thả chỗ khác thì ninja về chỗ cũ.
 - Cuộc trò chuyện vẫn còn, mở lại bằng `claude --resume`.
 - Cửa sổ bạn đang ngồi thì không dừng kiểu này được (dùng `/exit`).
-- Làm được ở `/dojo`, ở khung ghép cạnh ô prompt và ở lệnh `dojo`. Cần kitty hoặc Ghostty.
+- Làm được ở `/dojo`, ở khung ghép cạnh ô prompt và ở lệnh `dojo`. Cần kitty, Ghostty hoặc Windows Terminal.
 - Không muốn có thì tắt **Drag to stop** trong Settings.
 
 ## `/dojo war`: Claude làm tướng
@@ -207,7 +269,7 @@ Giống `/resume` nhưng cho cả máy: mọi session đang chạy ở bất k�
 | `r` | Đọc lại danh sách |
 | `Esc` | Đóng |
 
-Phần mở và dừng session (cả kéo thả) mới thử trên Linux với kitty. Trên Windows, dừng hoặc mở một session đang có cửa sổ nhiều khả năng chưa chạy được.
+Trên Windows, dừng session đang có cửa sổ thì được, nhảy tới cửa sổ của nó thì chưa.
 
 ## Bật/tắt từng phần
 
@@ -250,11 +312,12 @@ Lệnh `/dojo` luôn còn, để bạn bật lại.
 flow/        mod (hooks, kiểu dữ liệu, test, và viewer của lệnh dojo)
 extras/      script dashboard và theme
 shell/       lệnh dojo và claude --dojo
+windows/     phần dành cho Windows, install.ps1 ghép vào khi cài
 scripts/     phần sửa settings.json dùng chung cho hai script cài
 ```
 
 ```bash
-claude plugin validate flow
+claude plugin validate flow # phần dành cho Windows: xem windows/README.md
 claude plugin test flow
 ```
 
