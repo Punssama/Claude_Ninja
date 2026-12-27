@@ -4,6 +4,7 @@
 import type { WarMode, WarSight } from '../types'
 import type { Cell } from './cells'
 import { C, mix } from './paint'
+import { spelled } from './war/plan'
 
 const LACQUER = '#a3303f', GILT = '#d6a24a' // dark, so that a jolt and a meter in need outshine it
 const HOT = '#ff3d55', STEEL = '#f4f6ff', VIOLET = '#cba6f7'
@@ -27,8 +28,11 @@ const cut = (text: string, color: string): Cell[] =>
 const joined = (...parts: Cell[][]): Cell[] =>
   parts.flatMap((part, i) => (i === 0 ? part : [{ ch: ' ' }, ...part]))
 
-/** What fits into `room` cells of how the war stands, the fullest first; null when nothing does. */
-export function badge(war: WarSight, room: number): Cell[] | null {
+/**
+ * What fits into `room` cells of how the war stands, the fullest first; null when nothing does.
+ * `isArmed`: with what the soldiers fight is said already, see `lead`.
+ */
+export function badge(war: WarSight, room: number, isArmed = false): Cell[] | null {
   const sign = cut('戦', C.torii), mode = cut(SIGN[war.mode], C.gold)
   const forms: Cell[][] = []
   if (war.stage === 'armed') forms.push(joined(sign, mode, cut('ready', C.soft)))
@@ -38,6 +42,15 @@ export function badge(war: WarSight, room: number): Cell[] | null {
     const eye = cut('目', war.isReviewed ? C.gold : C.line)
     const aids = war.aids > 0 ? [cut(`+${war.aids}`, VIOLET)] : []
     const watch = war.hasMetsuke || war.isReviewed ? [eye] : []
+    // with what they fight, where there is room: Claude Code tells the dashboard of this window alone
+    const { soldier, reviewer } = war.forces ?? {}
+    const arms = (who?: Force) => {
+      const text = who === undefined ? '' : spelled(who)
+      return text === '' ? [] : [cut(text, PEN)]
+    }
+    const armed = joined(sign, mode, troop, ...(isArmed ? [] : arms(soldier)))
+    if (watch.length > 0) forms.push(joined(armed, eye, ...arms(reviewer), ...aids))
+    forms.push(joined(armed, ...watch, ...aids))
     forms.push(joined(sign, mode, troop, ...watch, ...aids))
     // the metsuke's sign is given up last where it says something
     const seen = war.isReviewed ? [eye] : []
@@ -45,6 +58,60 @@ export function badge(war: WarSight, room: number): Cell[] | null {
   }
   forms.push(joined(sign, mode), sign)
   return forms.find(form => form.length <= room) ?? null
+}
+
+// ---------- who leads ----------
+type Force = NonNullable<WarSight['forces']>['general']
+// the signs and colors of statusline.cjs, which draws the same for this window
+const PEN = '#bac2de'
+const MODELS: Record<string, [string, string]> = {
+  haiku: ['\uedf8 ', '#a6e3a1'], sonnet: ['\u{f0680}', '#89b4fa'],
+  opus: ['\u{f0774}', VIOLET], fable: ['\ueeb6 ', '#f5c2e7'],
+}
+const EFFORTS: Record<string, [string, string]> = {
+  low: ['\u{f09fc}', '#9399b2'], medium: ['\u{f1841}', '#74c7ec'], high: ['\u{f04e5}', '#89b4fa'],
+  xhigh: ['\u{f0787}', VIOLET], max: ['\uf06d', '#f5c2e7'],
+}
+const GAP = 3 // blanks between the parts of that row, and the least before what follows
+const inks = (text: string, color: string): Cell[] => [...text].map(ch => ({ ch, color }))
+const marked = ([icon, color]: [string, string], word: string): Cell[] =>
+  [...inks(icon, color), { ch: ' ' }, ...inks(word, PEN)]
+const blank = (count: number): Cell[] => Array.from({ length: count }, () => ({ ch: ' ' }))
+const textOf = (part: readonly Cell[]): string => part.map(c => c.ch).join('')
+
+/** The words of a row from `from` up to a gap. */
+function partAt(row: readonly Cell[], from: number): Cell[] {
+  let to = from
+  while (to < row.length - 2 && !row.slice(to, to + GAP).every(c => c.ch === ' ')) to++
+  return row.slice(from, to)
+}
+/**
+ * The model and the effort at the beginning of the row, made those the general really has: Claude Code
+ * tells the dashboard what this window is set to, and nothing of what the war asks for instead. What
+ * the soldiers have comes beside it where there is room; says whether it did.
+ */
+export function lead(row: Cell[], forces: WarSight['forces']): boolean {
+  if (forces === undefined) return false
+  const { general, soldier } = forces
+  const from = 2, model = partAt(row, from) // past the frame and a blank
+  const next = partAt(row, from + model.length + GAP)
+  const effort = /^\S+ (?:low|medium|high|xhigh|max)$/.test(textOf(next)) ? next : []
+  let until = from + model.length + (effort.length > 0 ? GAP + effort.length : 0)
+  while (row[until]?.ch === ' ') until++
+  const sign = MODELS[general.model], might = EFFORTS[general.effort]
+  const short = sign === undefined ? model : marked(sign, spelled({ ...general, effort: '' }))
+  // this window's own name for it says the version too
+  const long = textOf(model).toLowerCase().includes(general.model) ? model : short
+  const force = might === undefined ? effort : marked(might, general.effort)
+  const forms = [long, short].map(name =>
+    (force.length > 0 ? [...name, ...blank(GAP), ...force] : name))
+  const arms = spelled(soldier)
+  const troop = [...blank(GAP), ...cut('兵', C.torii), { ch: ' ' }, ...inks(arms, PEN)]
+  const full = arms === '' ? [] : forms.map(form => [...form, ...troop])
+  // where there is no room for both, nothing is better than what is not true
+  const form = [...full, ...forms, force].find(cells => cells.length <= until - GAP - from) ?? []
+  row.splice(from, until - from, ...form, ...blank(until - from - form.length))
+  return full.includes(form)
 }
 
 // ---------- what changed ----------

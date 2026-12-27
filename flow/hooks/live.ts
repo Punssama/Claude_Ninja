@@ -5,7 +5,7 @@ import type { OutfitName, WarSight } from '../types'
 import type { Cell } from './dashboard'
 import { OUTFITS } from './mascot/outfits'
 import { C, gradient, mix } from './paint'
-import { badge, blades, calm, hearWar, JOLT, lacquer } from './warpaint'
+import { badge, blades, calm, hearWar, JOLT, lacquer, lead } from './warpaint'
 import { inkAt, pieceAt, shareAt, TRAIL } from './warpaint'
 import type { WarMemory } from './warpaint'
 
@@ -142,8 +142,9 @@ export function live(drawn: Row[], memory: Memory, now: Now): Row[] {
   const line = rows[details] ?? [], meters = rows[1] ?? []
   if (isWorking) tick(line, place, memory, now.time)
   if (war !== null) {
+    const isArmed = lead(line, war.forces)
     // its soldiers are helpers too, so it stands where they are counted in peace
-    const signs = badge(war, place.until - place.to - 6)
+    const signs = badge(war, place.until - place.to - 6, isArmed)
     const glow = isMoving ? 1 - (frame - memory.war.glowsFrom) / GLOW : 0
     signs?.forEach((cell, i) => { line[place.to + 3 + i] = tinted(cell, WHITE, glow) })
   } else if (now.clones > 0) {

@@ -8,7 +8,7 @@ import { dashboard, rowsOf } from '../hooks/dashboard'
 import type { Cell } from '../hooks/dashboard'
 import { fresh, live } from '../hooks/live'
 import type { Now } from '../hooks/live'
-import { badge, JOLT, lacquer } from '../hooks/warpaint'
+import { badge, JOLT, lacquer, lead } from '../hooks/warpaint'
 import type { WarSight } from '../types'
 
 const paint = (color: string, text: string) => `\x1b[38;2;${color}m${text}\x1b[0m`
@@ -218,6 +218,47 @@ test('a failure still shows on the crimson frame, and a meter in need keeps its 
   expect(jolted[0]!.slice(0, 32).every(c => c.color === JOLT)).toBe(true)
   const rest = live(drawn, fresh(), { ...REST, war: WAR })
   expect(rest[1]!.filter(c => c.color === '#f38ba8')).toHaveLength(4)
+})
+
+test('it says with what everybody really fights, not what the window is set to', () => {
+  const row = (who: string, rest: string) => rowsOf(`│ ${who}${rest} │`)[0]!
+  const as = (who: string, rest: string, model: string, effort: string) => {
+    const line = row(who, rest), { length } = line
+    const none = { model: '', effort: '' }
+    expect(lead(line, { general: { model, effort }, soldier: none, reviewer: none })).toBe(false)
+    expect(line).toHaveLength(length)
+    return line.map(c => c.ch).join('')
+  }
+  const own = '\u{f0774} Opus 5.6   \u{f0787} xhigh', task = '\u{f046e} Reading      $1.00'
+  const far = `${' '.repeat(12)}${task}`
+  expect(as(own, far, 'opus', 'medium')).toContain('│ \u{f0774} Opus 5.6   \u{f1841} medium   ')
+  expect(as(own, far, 'sonnet', 'medium')).toContain('│ \u{f0680} Sonnet   \u{f1841} medium   ')
+  expect(as(own, far, 'opus', 'max')).toContain('Opus 5.6   \uf06d max   ')
+  // what the plan leaves to the window is the window's
+  expect(as(own, far, '', '')).toBe(row(own, far).map(c => c.ch).join(''))
+  expect(as(own, far, '', 'low')).toContain('Opus 5.6   \u{f09fc} low   ')
+  // a model without an effort of its own, and what follows is no effort
+  expect(as('\u{f0774} Opus 5.6', `${' '.repeat(9)}${far}`, 'opus', 'medium')).toContain('Opus 5.6   \u{f1841} medium   ')
+  // where it is tight the version goes first, and what follows stays where it is
+  const tight = as(own, `   ${task}`, 'opus', 'medium')
+  expect(tight).toContain('│ \u{f0774} Opus   \u{f1841} medium')
+  expect(tight.indexOf('Reading')).toBe(row(own, `   ${task}`).map(c => c.ch).join('').indexOf('Reading'))
+
+  const forces = {
+    general: { model: 'opus', effort: 'medium' }, soldier: { model: 'sonnet', effort: 'medium' },
+    reviewer: { model: 'opus', effort: 'medium' },
+  }
+  const wide = row(own, `${' '.repeat(28)}${task}`)
+  expect(lead(wide, forces)).toBe(true)
+  expect(wide.map(c => c.ch).join('')).toContain('Opus 5.6   \u{f1841} medium   兵 Sonnet medium   ')
+  const less = row(own, `${' '.repeat(20)}${task}`) // the soldiers are worth more than the version
+  expect(lead(less, forces)).toBe(true)
+  expect(less.map(c => c.ch).join('')).toContain('Opus   \u{f1841} medium   兵 Sonnet medium   ')
+  expect(badge({ ...WAR, forces }, 60, true)?.map(c => c.ch).join('')).toBe('戦 侍 兵 2/4 目 Opus medium')
+  expect(words({ forces }, 60)).toBe('戦 侍 兵 2/4 Sonnet medium 目 Opus medium')
+  expect(words({ forces }, 30)).toBe('戦 侍 兵 2/4 Sonnet medium 目')
+  expect(words({ forces }, 20)).toBe('戦 侍 兵 2/4 目')
+  expect(words({ forces, hasMetsuke: false }, 60)).toBe('戦 侍 兵 2/4 Sonnet medium')
 })
 
 /** A dashboard with a war on, as the engine asks for it, and the parts switched off in the dojo. */

@@ -361,6 +361,9 @@ test('the war is shown as it goes, and taken down however it ends', async ($, on
   await Promise.all([send($, 'soldier'), send($, 'soldier')])
   await army.clock.advance(0)
   expect(army.sights.at(-1)).toMatchObject({ stage: 'fighting', out: 2, isReviewed: false })
+  expect(army.sights.at(-1)).toMatchObject({ forces: {
+    general: { model: 'opus', effort: 'medium' }, soldier: { model: 'sonnet', effort: 'medium' },
+  } }) // the dashboard hears of it nowhere else
   // and the other windows are told who is out, one word for each change
   expect(army.posts[0]).toEqual({ stage: 'armed', parts: [] })
   const parts = [['b1', 'soldier'], ['b2', 'soldier']]

@@ -111,6 +111,7 @@ async function showWar($: EngineInterface, now: Campaign | null): Promise<void> 
           hasMetsuke: forces(now.plan).reviewer.model !== '',
           isReviewed: out[REVIEWER].size > 0,
           aids: now.aids.length,
+          forces: forces(now.plan),
         }
   if (JSON.stringify(await read($, sight)) === JSON.stringify(next)) return
   await update($, sight, () => next)

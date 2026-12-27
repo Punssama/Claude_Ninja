@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.17.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.17.0-windows.1 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.17.1 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.17.1-windows.1 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -124,7 +124,7 @@ flow/                     MOD (Linux, macOS)
 | Quản lý session | `/plist`, kéo ninja ra cửa |
 | Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài; bấm để nhảy tới |
 | War | Claude là tướng, chia việc cho lính (subagent), Metsuke duyệt, tướng báo cáo |
-| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số; tắt trận thì về như cũ |
+| Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số, model và effort thật của từng vai; tắt trận thì về như cũ |
 | Nhiều dojo | Mỗi trận một doanh trại chỉ có người của trận đó; các cửa sổ khác ở Dojo chung. Có từ hai dojo thì hiện tab |
 | Lặt vặt | Theme Samurai, thời tiết, chữ chờ, vạch đỏ ở prompt, tiêu đề khối code |
 
@@ -185,6 +185,7 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 - `/clear` xóa `$.state` nhưng giữ biến của module: thứ cần giữ thì đọc ở `session.end` rồi ghi lại sau đó (`register.tsx`).
 - Sau khi nạp lại, biến của module mất, `$.state` còn (có thể do bản cũ ghi): đọc cẩn thận.
 - Client đang mở được gọi một lần với props cũ sau khi nạp lại; đổi hình dạng props thì đổi `key`.
+- Dashboard chỉ nhận model và `/effort` của cửa sổ: không biết mức mà `turn.step` đặt cho từng lượt, cũng không biết đang xem tab của subagent nào. Khi có war, `lead` và `badge` trong `warpaint.ts` lấy từ plan (`warSight.forces`).
 - StatusLine chỉ chứa Box, Text, Link, không có Client.
 - Một Client vẽ tối đa 100000 ký tự (cây JSON); chữ trong cả một Pane cũng có giới hạn tương tự, phần thừa bị cắt và chỉ có một dòng WARN trong `--debug-file`.
 - Client tự vẽ thì xóa cả vùng của nó, kể cả tranh bên dưới.
