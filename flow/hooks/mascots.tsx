@@ -9,6 +9,7 @@ import { looks, picks, recall } from './choices'
 import { busyWith, isTest } from './doing'
 import { PANE } from './hall'
 import { GO, heard, startWatch, typed } from './alert'
+import { callBegan, callEnded, helped, NEEDS, startNeeds, waits } from './needs'
 import { PLIST } from './plist'
 import { TELL } from './tell'
 import { rejoin, settled, turnBegun, turnEnded } from './war'
@@ -262,10 +263,12 @@ export function mascots(on: On): void {
     await arrive($).catch(() => {})
     const started = await next(e)
     try {
-      await $.command.register({ name: 'dojo', argumentHint: '[dojo|war|yard|dock|companions|outfit|season|scrolls|settings|close]', description: 'Watch Claude in every window train in one dojo, lead a troop of subagents into a task (war), pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
+      await $.command.register({ name: 'dojo', argumentHint: '[dojo|war|yard|dock|companions|outfit|season|scrolls|settings|needs|close]', description: 'Watch Claude in every window train in one dojo, lead a troop of subagents into a task (war), pick companions, outfits and seasons, and switch any part of the look on or off', immediate: true })
       await $.command.register(TELL)
       await $.command.register(PLIST)
       await $.command.register(GO)
+      await $.command.register(NEEDS)
+      quietly(startNeeds($, e.isInteractive === true))
       quietly(startWatch($))
       quietly(rejoin($))
       await recall($)
@@ -341,10 +344,11 @@ export function mascots(on: On): void {
     if (typeof prompt === 'string' && typeof description === 'string') { if (errands.size >= MOST_ERRANDS) errands.clear(); errands.set(prompt, description) }
     const id = e.tool_use_id ?? `call ${calls += 1}`
     began(id, agentId ?? null, e.tool, busy, e as unknown as Record<string, unknown>, isTest(command))
+    callBegan(id, e as unknown as Record<string, unknown>)
     if (agentId !== undefined) quietly(helperIs($, agentId, busy))
     else { running.set(id, busy); rest?.cancel(); quietly(turnTo($, busy)) }
     try {
-      const result = await next(e)
+      const result = agentId === undefined ? await next(e) : await helped($, id, () => next(e))
       const isBad = result.isError === true
       ended(id, !isBad && result.deny === undefined)
       const what = COUNTED[busy]
@@ -352,6 +356,7 @@ export function mascots(on: On): void {
       if (agentId === undefined && result.deny === undefined) quietly(react($, isBad, !isBad && isTest(command), busy === 'stamp'))
       return result
     } finally {
+      callEnded(id)
       ended(id, false) // unless it already has
       if (agentId !== undefined) quietly(helperIs($, agentId, 'think'))
       else { running.delete(id); settle($) }
@@ -398,6 +403,7 @@ export function mascots(on: On): void {
   on('session.state', ($, e, next) => {
     quietly(heard($, e.status, e.waitingFor))
     settled($, e.status)
+    waits(e.status)
     news.needs = e.status === 'waiting' ? e.waitingFor ?? 'an answer' : null
     return next(e)
   })

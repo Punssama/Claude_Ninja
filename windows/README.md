@@ -54,6 +54,7 @@ Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/
 ## Những chỗ khác
 
 - **Dừng session:** Windows không có TERM. `windows.ts` gửi Ctrl+C qua console của chính session, Claude Code tự dọn như khi `/exit`; sau 4 giây còn sống mới dừng hẳn. `procStart` trong file session là FILETIME (UTC) lúc tiến trình bắt đầu.
+- **Thông báo của Windows:** `alert.ts` ở đây là bản của `flow/` cộng thêm phần này. Chỉ `powershell.exe` 5.1 có sẵn trong Windows gọi được API thông báo (`pwsh` 7 thì không), nên nó được dùng cho đúng việc đó. Tên và lời của thông báo đi qua stdin, không bao giờ nằm trong câu lệnh. Thông báo mang tên Windows Terminal; có câu trả lời thì nó được gỡ xuống.
 - **Session còn sống không:** hỏi `tasklist`, vì không có `/proc`. Session bị tắt ngang để lại file trong `sessions/`.
 - **Hàm `claude` trong PowerShell** (`shell/dojo.ps1`): PowerShell nuốt dấu `--` đầu tiên, biến `a,b` thành danh sách và giữ dữ liệu pipe trong `$input`. Hàm trả lại cả ba. Còn một chỗ sót: hai lệnh `claude` trong ngoặc ở cùng một câu, như `(claude -- a), (claude b)`, thì vẫn mất `--`. `-k:v` tới Claude thành hai chữ `-k:` và `v`.
 - **Profile:** `install.ps1` chỉ ghi profile của PowerShell 7, và giữ nguyên mã hóa của file có sẵn. ExecutionPolicy đang chặn script thì nó không ghi, vì mỗi lần mở PowerShell sẽ báo lỗi đỏ. Khối `flow dojo` cũ trong profile của 5.1 thì được gỡ.
@@ -65,4 +66,4 @@ Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/
 
 ## Chưa thử
 
-Windows 10, thông báo khi Claude cần bạn, session chạy nền, cửa sổ rộng hơn 140 cột.
+Windows 10, bấm vào thông báo, cửa sổ rộng hơn 140 cột.

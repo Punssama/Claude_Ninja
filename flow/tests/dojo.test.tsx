@@ -114,7 +114,7 @@ test('the settings show every switch in every window that has the rows for them'
   for (const [columns, rows] of PAGES) {
     const on = shown('settings', columns, rows)
     const switches = on.spots.filter(s => s.id.startsWith('set/'))
-    if (rows >= 21) expect(switches.length).toBe(18) // the one for all and seventeen more
+    if (rows >= 21) expect(switches.length).toBe(19) // the one for all and eighteen more
     for (const s of switches) expect(s.x + s.columns <= columns && s.y < rows - 1).toBe(true)
   }
 })

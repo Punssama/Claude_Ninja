@@ -43,12 +43,14 @@ Mới chạy thử trên Linux với kitty và Windows 11 với Windows Terminal
 | Ninja, thú, trang phục, dashboard, màu | Có |
 | `/dojo`, `/dojo dock`, `claude --dojo`, `dojo` | Có đủ tranh, trong Windows Terminal 1.22 trở lên |
 | `/tell` | Có |
-| `/plist` | Xem và dừng session: có. Nhảy tới session đang có cửa sổ: chưa |
-| Kéo ninja ra cửa để dừng | Có, nhưng mới thử nhấc lên và thả xuống |
+| `/plist` | Xem, dừng session, mở session chạy nền: có. Nhảy tới session đang có cửa sổ: chưa |
+| Kéo ninja ra cửa để dừng | Có |
+| `/needs`, thông báo của Windows | Có. Bấm vào thông báo thì chưa tới được cửa sổ đó |
 | `/dojo war` | Có, nếu giữ **One shared folder** (mặc định). Chưa dùng được mỗi lính một git worktree, và tướng chưa gọi thêm được tiến trình Claude khác |
-| Bấm vào thông báo, `/go` | Chưa đưa bạn tới cửa sổ được |
+| `/go` | Chỉ mở được session chạy nền |
 
-- Dojo ghép cạnh là một ô riêng của Windows Terminal, ở bên phải. `/dojo close` cất nó đi.
+- Dojo ghép cạnh là một ô riêng ở bên phải, trong cửa sổ Windows Terminal bạn dùng gần nhất. `/dojo close` cất nó đi.
+- Cập nhật xong thì mở cửa sổ Claude mới: cửa sổ đang mở có thể vẫn chạy bản cũ.
 - Khi `/dojo` mở toàn màn hình, một tiến trình PowerShell nhỏ chạy kèm để vẽ tranh (khoảng 80 MB RAM). Đóng Dojo thì nó tự tắt.
 - Trong terminal khác hoặc Windows Terminal cũ, `/dojo` được vẽ bằng ký tự, còn lệnh `dojo` không chạy.
 - Tranh bị lỗi thì đổi cỡ cửa sổ, hoặc đóng rồi mở lại Dojo.
@@ -83,7 +85,7 @@ Node cài từ kho Ubuntu/Debian cần thêm `sudo apt install node-typescript` 
 
 1. Mở terminal mới, chạy `claude`. Ninja chào bạn.
 2. Giao việc cho Claude như bình thường. Ninja cạnh ô nhập diễn lại việc Claude đang làm, mỗi subagent là một phân thân đứng cạnh.
-3. Gõ `/dojo` để vào Dojo. Nhấn `1` đến `6` để đổi phòng: thú đồng hành, trang phục, mùa, thành tích, sảnh tập, cài đặt. `Esc` để về.
+3. Gõ `/dojo` để vào Dojo. Nhấn `1` đến `7` để đổi phòng: thú đồng hành, trang phục, mùa, thành tích, sảnh tập, cài đặt, và ai đang cần bạn. `Esc` để về.
 
 ![Claude đang làm việc, hai phân thân đứng cạnh](docs/screenshots/working.png)
 
@@ -107,7 +109,25 @@ Gõ `/tell 2 chạy lại test giúp tôi` để nhắn cho cửa sổ số 2. C
 
 ### Biết khi nào Claude cần bạn
 
-Khi một cửa sổ chờ bạn trả lời hoặc vừa xong việc dài, bạn nhận được thông báo. Bấm vào thông báo hoặc gõ `/go` để tới đúng cửa sổ (hiện chỉ nhảy được trên Hyprland).
+Khi một cửa sổ chờ bạn trả lời hoặc vừa xong việc dài, bạn nhận được thông báo. Dashboard hiện `用 2` khi có hai cửa sổ đang chờ, và cứ 5 phút lại nhắc một lần nếu bạn chưa trả lời.
+
+Gõ `/needs` để thấy tất cả ở một chỗ và **trả lời luôn từ đó**, không cần chạy qua từng cửa sổ. Ai chờ lâu nhất đứng đầu, mỗi việc hiện nguyên văn lệnh hoặc câu hỏi.
+
+![Bốn cửa sổ đang chờ, và một thay đổi file sắp được cho phép](docs/screenshots/needs.png)
+
+| Phím | Tác dụng |
+| --- | --- |
+| `↑` `↓` | Chọn việc |
+| `a` rồi `y` | Cho phép |
+| `d` rồi `y` | Từ chối |
+| `Enter`, mũi tên, `Enter` | Chọn một đáp án của câu hỏi |
+| `g` | Tới cửa sổ đó (hiện chỉ nhảy được trên Hyprland) |
+
+- Nội dung dài thì phải đọc tới cuối mới cho phép được.
+- Vẫn trả lời được ngay tại cửa sổ gốc, bên nào trả lời trước thì tính bên đó.
+- Mỗi lần chỉ cho phép đúng một việc. Muốn "luôn cho phép" thì chọn ở cửa sổ gốc.
+- Việc của subagent, lính trong war và session chạy nền cũng nằm trong danh sách.
+- Kế hoạch (plan mode) và câu hỏi nhiều đáp án chỉ xem được ở đây, còn trả lời thì ở cửa sổ gốc.
 
 ### Dừng một session
 
@@ -153,6 +173,7 @@ Trong lúc đó Dojo của cửa sổ này thành doanh trại riêng, chỉ có
 | `/dojo settings` | Bật, tắt từng phần |
 | `/plist` | Xem, mở, dừng mọi session trên máy |
 | `/tell <số> <lời nhắn>` | Nhắn cho cửa sổ khác. Gõ `/tell` để xem số |
+| `/needs` | Xem và trả lời mọi cửa sổ đang chờ bạn |
 | `/go [số]` | Tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
 
 | Ở terminal | Tác dụng |
@@ -163,11 +184,11 @@ Trong lúc đó Dojo của cửa sổ này thành doanh trại riêng, chỉ có
 <details>
 <summary>Mở thẳng từng phòng, và các phím tắt</summary>
 
-Mở thẳng một phòng: `/dojo dojo`, `yard`, `companions`, `outfit`, `season`, `scrolls`.
+Mở thẳng một phòng: `/dojo dojo`, `yard`, `companions`, `outfit`, `season`, `scrolls`, `needs`.
 
 | Phím trong Dojo | Tác dụng |
 | --- | --- |
-| `1` đến `6` | Đổi phòng |
+| `1` đến `7` | Đổi phòng |
 | Mũi tên hoặc `h` `j` `k` `l`, rồi `Enter` | Chọn |
 | `y` | Qua lại giữa sảnh và sân ngoài trời |
 | `t` | Đổi ánh sáng |
@@ -204,6 +225,7 @@ Gõ `/dojo settings`, chọn bằng mũi tên và `Enter`. **Everything** tắt 
 | Hide to read | Ninja biến mất khi bạn cuộn lên đọc |
 | Drag to stop | Kéo ninja ra cửa để dừng session |
 | Call me | Thông báo khi session cần bạn |
+| Needs you | `/needs`, trả lời từ cửa sổ khác, và số việc đang chờ trên dashboard |
 | Talk | Lời ninja nói |
 | Toasts | Thông báo lên cấp, thành tích |
 | Weather | Hoa, đom đóm, lá, tuyết rơi |

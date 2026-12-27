@@ -28,6 +28,7 @@ export const ROOMS: readonly { room: Room; kanji: string; name: string }[] = [
   { room: 'scrolls', kanji: '巻物', name: 'Scrolls' },
   { room: 'hall', kanji: '道場', name: 'Dojo' },
   { room: 'settings', kanji: '設定', name: 'Settings' },
+  { room: 'needs', kanji: '用件', name: 'Needs' },
 ]
 const LIT = '#2b3048' // behind what the pointer or the arrow keys are on
 const STAGE = SIZES.small
@@ -49,13 +50,13 @@ export type Sight = {
   isThemed?: boolean
 }
 
-/** The doors, the open one lit. Two rows. */
-export function doors(on: Page, open: Room, focus: string | null): void {
+/** The doors, the open one lit. Two rows. `waiting`: how many ask for the person behind theirs. */
+export function doors(on: Page, open: Room, focus: string | null, waiting = 0): void {
   const { columns } = on
   // in full, by name alone, or with only the open one by name
   const labels = [
     ROOMS.map(({ kanji, name }) => `${kanji} ${name}`), ROOMS.map(({ name }) => name), ROOMS.map(({ room, kanji, name }) => (room === open ? name : kanji)),
-  ]
+  ].map(all => all.map((label, i) => (ROOMS[i]?.room === 'needs' && waiting > 0 ? `${label} ${waiting}` : label)))
   const fits = labels.find(all => all.reduce((n, label) => n + widthOf(label) + 5, 0) <= columns) ?? labels[2]!
   let x = 0
   write(on, 0, 1, '─'.repeat(columns), { color: C.line })
@@ -64,7 +65,8 @@ export function doors(on: Page, open: Room, focus: string | null): void {
     const label = fits[i] ?? ''
     const from = x
     x = write(on, x + 1, 0, `${i + 1} `, { color: isOpen ? C.gold : C.line })
-    x = write(on, x, 0, label, isOpen ? { color: C.text, bold: true } : { color: focus === id ? C.text : C.faint })
+    x = write(on, x, 0, label, isOpen ? { color: C.text, bold: true }
+      : { color: focus === id ? C.text : room === 'needs' && waiting > 0 ? C.sakura : C.faint })
     on.spots.push({ id, x: from, y: 0, columns: x - from + 1, rows: 2 })
     if (isOpen) for (let c = from; c <= x; c++) write(on, c, 1, '━', { color: gradient((c - from) / Math.max(1, x - from)) })
     x += 2
@@ -241,6 +243,7 @@ const SWITCHES: readonly { id: Feature | 'talk' | 'motion' | 'theme'; name: stri
   { id: 'hide', name: 'Hide to read', note: 'on scroll up' },
   { id: 'send', name: 'Drag to stop', note: 'in the dojo' },
   { id: 'alert', name: 'Call me', note: 'when you are away' },
+  { id: 'needs', name: 'Needs you', note: 'answer from /needs' },
   { id: 'talk', name: 'Talk', note: 'speech bubbles' },
   { id: 'toasts', name: 'Toasts', note: 'ranks, scrolls' },
   { id: 'weather', name: 'Weather', note: 'petals, snow…' },

@@ -11,15 +11,17 @@ import {
   blankNow, calmHall, cancelHall, dragHall, dropHall, enterHall, goHome, hallNow, holdHall, inkNow,
   keepHall, leaveHall, noteHall, PANE as DOJO, pointHall, restEasel, showArea, showVenue, tabsNow, touchHall, turnLight,
 } from './hall'
+import type { Answer } from './hall/asks'
 import { nameOf } from './hall/clans'
 import { leaveBeside, standBeside } from './beside'
 import { openNow } from './hall/guests'
-import { goTo } from './alert'
+import { askingNow, goTo } from './alert'
 import { stopping } from './hall/stop'
 import type { Hand } from './touch'
 import { news } from './hall/deeds'
 import type { Show } from './hall/show'
 import { claudeNow, heartsNow, note, pet, tallied } from './mascots'
+import { answerNeed, goToNeed, lookNeeds, needsNow } from './needs'
 import { C } from './paint'
 import { stir } from './pulse'
 import { roomNow, seated, seatOf, STRIP } from './seat'
@@ -56,6 +58,7 @@ async function dye($: EngineInterface): Promise<void> {
 /** What may follow the command, by its first letters. */
 const DOORS: readonly [RegExp, Room][] = [
   [/^(?:dojo|hall|watch|train|work|run|v[oõ]|武|道)/, 'hall'], [/^(?:prompt|chat|ask|h[oỏ]i|nh[aậ]p|問|dock|side|gh[eé]p)/, 'prompt'], [/^(?:comp|pet|friend)/, 'companions'], [/^(?:out|dress|wear)/, 'outfit'], [/^(?:sea|weather)/, 'season'], [/^(?:scr|ach)/, 'scrolls'], [/^(?:sett|conf|opt|toggle|c[aà]i|設)/, 'settings'],
+  [/^(?:need|wait|noti|duy[eệ]t|ch[oờ]|用)/, 'needs'],
 ]
 const ABOVE = 2, BELOW = 1 // rows of the dojo's doors, and of what stands under the hall
 const DOCK_BELOW = 2 // docked, how the work goes and how to ask another window
@@ -154,42 +157,47 @@ async function handled($: EngineInterface, hand: Hand | null, over: string | nul
 // how often the dojo was closed: a drawing that began before that says nothing of where it stands now
 let closings = 0
 
-export function gate(on: On): void {
-  on('command.run', { command: DOJO }, async ($, e) => {
-    const args = e.args.trim().normalize('NFC').toLowerCase()
-    const war = /^(?:war|chi[eế]n|戦|軍)(?:\s+([\s\S]*))?$/i.exec(e.args.trim().normalize('NFC'))
-    if (war !== null) return openWar($, war[1] ?? '')
-    if (CLOSING.test(args)) {
-      await leaveBeside($)
-      await $.ui.close({ id: DOJO })
-      leaveHall()
-      seated($, 'none')
-      return {}
-    }
-    const isOut = OUTSIDE.test(args)
-    const asked = isOut ? 'hall' : DOORS.find(([word]) => word.test(args))?.[1]
-    // while Claude or a helper of its works, that is what there is to see; and from the dock, the hall
-    const now = await roomNow($), isBusy = (await claudeNow($)) === 'working' || news.helpers.size > 0
-    const to = asked ?? (isBusy || now === 'prompt' ? 'hall' : now)
-    if (to === 'prompt' && await standBeside($)) {
-      // it has a pane of the terminal's own: the one in here is not needed
-      await arrived($)
-      await $.ui.close({ id: DOJO })
-      leaveHall()
-      seated($, 'none')
-      await restEasel($)
-      return {}
-    }
-    await update($, room, () => to)
-    await arrived($)
-    goHome() // where a war is on here, that is what is seen first
-    showArea($, isOut ? 1 : 0)
-    if (isLive(to)) await enterHall($)
-    const { isPlaced } = await $.ui.open(to === 'prompt' ? DOCK : PAGE)
-    if (isPlaced) return {}
+/** Opens the dojo, as what stands behind its command says. */
+async function enter($: EngineInterface, typed: string): Promise<{ text?: string; isTextDisplayOnly?: true }> {
+  const args = typed.trim().normalize('NFC').toLowerCase()
+  const war = /^(?:war|chi[eế]n|戦|軍)(?:\s+([\s\S]*))?$/i.exec(typed.trim().normalize('NFC'))
+  if (war !== null) return openWar($, war[1] ?? '')
+  if (CLOSING.test(args)) {
+    await leaveBeside($)
+    await $.ui.close({ id: DOJO })
     leaveHall()
-    return { text: 'The dojo needs a window to open in.', isTextDisplayOnly: true }
-  })
+    seated($, 'none')
+    return {}
+  }
+  const isOut = OUTSIDE.test(args)
+  const asked = isOut ? 'hall' : DOORS.find(([word]) => word.test(args))?.[1]
+  // while Claude or a helper of its works, that is what there is to see; and from the dock, the hall
+  const now = await roomNow($), isBusy = (await claudeNow($)) === 'working' || news.helpers.size > 0
+  const to = asked ?? (isBusy || now === 'prompt' ? 'hall' : now)
+  if (to === 'prompt' && await standBeside($)) {
+    // it has a pane of the terminal's own: the one in here is not needed
+    await arrived($)
+    await $.ui.close({ id: DOJO })
+    leaveHall()
+    seated($, 'none')
+    await restEasel($)
+    return {}
+  }
+  if (to === 'needs') await lookNeeds($, '')
+  await update($, room, () => to)
+  await arrived($)
+  goHome() // where a war is on here, that is what is seen first
+  showArea($, isOut ? 1 : 0)
+  if (isLive(to)) await enterHall($)
+  const { isPlaced } = await $.ui.open(to === 'prompt' ? DOCK : PAGE)
+  if (isPlaced) return {}
+  leaveHall()
+  return { text: 'The dojo needs a window to open in.', isTextDisplayOnly: true }
+}
+
+export function gate(on: On): void {
+  on('command.run', { command: DOJO }, ($, e) => enter($, e.args))
+  on('command.run', { command: 'needs' }, $ => enter($, 'needs'))
   on('ui.close', async ($, e, next) => {
     if (e.id === DOJO) closings += 1
     const closed = await next(e)
@@ -317,6 +325,7 @@ export function gate(on: On): void {
       columns, rows: picture === null ? inside : rows, down: await dotsDown($), room: open, choices, now: await seasonNow($), outfit: await outfitNow($, choices), tally: await tallied($), hearts: await heartsNow($), claude,
       hall: open === 'hall' && picture === null ? words : null, hasPicture: picture !== null,
       ...(open === 'settings' ? { isThemed: await isThemedNow($) } : {}),
+      ...(open === 'needs' ? { needs: await needsNow($) } : { waiting: await askingNow($) }),
     }
     return (
       <Box width={columns} height={rows}>
@@ -336,8 +345,10 @@ export function gate(on: On): void {
     const data = e.data as { kind: 'room'; room: Room } | { kind: 'choose'; change: Change }
       | { kind: 'venue'; id?: string }
       | { kind: 'hand'; hand: Hand | null; on: string | null } | { kind: 'light' } | { kind: 'yard' } | { kind: 'watched' } | { kind: 'calm'; is: boolean }
+      | { kind: 'look' } | { kind: 'goto'; id: string } | { kind: 'answer'; id: string; answer: Answer }
     if (data.kind === 'room') {
       if (isLive(data.room)) await enterHall($); else leaveHall()
+      if (data.room === 'needs') await lookNeeds($, '')
       await update($, room, () => data.room)
     } else if (data.kind === 'choose') {
       if ('theme' in data.change) { if (await isThemedNow($)) await undye($); else await dye($) }
@@ -353,6 +364,9 @@ export function gate(on: On): void {
     }
     else if (data.kind === 'hand') await (pointing = pointing.then(() => handled($, data.hand, data.on)).catch(() => {}))
     else if (data.kind === 'venue') showVenue($, data.id)
+    else if (data.kind === 'look') await lookNeeds($)
+    else if (data.kind === 'goto') await goToNeed($, data.id)
+    else if (data.kind === 'answer') await answerNeed($, data.id, data.answer)
     else if (data.kind === 'light') turnLight($)
     else if (data.kind === 'yard') showArea($)
     else if (data.kind === 'watched') note('watched')

@@ -28,6 +28,32 @@ export const attachingOn = (job: string, cwd: string): string[] | null =>
     ? ['wt.exe', '-w', '0', 'new-tab', '-d', cwd.replaceAll(';', '\\;'), 'claude', 'attach', job]
     : null
 
+const TERMINAL = 'Microsoft.WindowsTerminal_8wekyb3d8bbwe!App' // whose notifications these are
+const NOTIFIER = [
+  // the words come as the program's input, in no language that they could be a part of
+  '$u = New-Object Text.UTF8Encoding $false',
+  '$d = (New-Object IO.StreamReader([Console]::OpenStandardInput(), $u)).ReadToEnd() | ConvertFrom-Json',
+  '$m = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications,'
+    + ' ContentType = WindowsRuntime]',
+]
+/** Only the PowerShell that comes with Windows reaches its notifications. It is given a `Toast`. */
+const inWindows = (...lines: string[]): string[] => [
+  'powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command',
+  ["$ErrorActionPreference = 'Stop'", ...NOTIFIER, ...lines].join('; '),
+]
+/** One notification for each `tag`: a later one takes its place. */
+export type Toast = { tag: string; title: string; body: string }
+export const TOASTING = inWindows(
+  '$x = $m::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)',
+  "$t = $x.GetElementsByTagName('text')",
+  '[void]$t.Item(0).AppendChild($x.CreateTextNode($d.title))',
+  '[void]$t.Item(1).AppendChild($x.CreateTextNode($d.body))',
+  '$n = New-Object Windows.UI.Notifications.ToastNotification $x',
+  "$n.Tag = $d.tag; $n.Group = 'ninja'",
+  `$m::CreateToastNotifier('${TERMINAL}').Show($n)`,
+)
+export const UNTOASTING = inWindows(`$m::History.Remove($d.tag, 'ninja', '${TERMINAL}')`)
+
 const CONSOLE = [
   'bool FreeConsole()', 'bool AttachConsole(uint p)', 'bool SetConsoleCtrlHandler(IntPtr h, bool on)',
   'bool GenerateConsoleCtrlEvent(uint e, uint g)',

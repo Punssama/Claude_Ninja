@@ -1,6 +1,7 @@
 // A session that needs the person while they look elsewhere calls them with a desktop notification, and a
 // click on it takes them to its window. Each session speaks for itself. The window they do look at says so
 // too, for notifications may be silenced. `/go` goes there from the keys.
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
 import { recall } from './choices'
@@ -20,7 +21,13 @@ const AGAIN_MS = 5000 // still unanswered: has the person looked away since?
 const LONG_MS = 60_000 // only work this long is worth a call when it is done
 const LOOK_MS = 5000 // between two looks at the other windows, from the one that is looked at
 const TOAST_MS = 8000
+const REMIND_MS = 5 * 60_000 // who still waits is named again so often, or would be forgotten
 const TYPED_MS = 120_000 // where the terminal says nothing of its focus, so long after a key they are still there
+
+const ASKING = { plugin: 'flow', key: 'asking' } as const
+const asking = atom(ASKING, 0)
+/** How many other windows wait for the person, for the dashboard. */
+export async function askingNow($: EngineInterface): Promise<number> { return read($, asking) }
 
 type Why = { needs: string } | { lasted: number }
 
@@ -104,17 +111,41 @@ export function newly(seen: Seen, others: readonly Session[], now: number): { ne
   return { needs, done }
 }
 const seen: Seen = { busy: new Map(), told: new Map() }
+
+/** Who has been waiting ever since they were last named. `named` keeps when that was. */
+export function still(named: Map<string, number>, waiting: readonly Session[], now: number): Session[] {
+  for (const id of named.keys()) if (!waiting.some(s => s.id === id)) named.delete(id)
+  return waiting.filter(({ id }) => {
+    const last = named.get(id)
+    if (last !== undefined && now - last < REMIND_MS) return false
+    named.set(id, now)
+    return last !== undefined
+  })
+}
+const named = new Map<string, number>()
 let looking: Timer | undefined
 
 let typedAt = 0
 
 async function look($: EngineInterface): Promise<void> {
   if (await $.clock.now() - typedAt > TYPED_MS && (await $.state.get({ plugin: 'engine', key: 'focus' })).value !== 'focused') return watch($, false)
-  if (!has(await recall($), 'alert')) return
+  const choices = await recall($), isListed = has(choices, 'needs')
+  if (!has(choices, 'alert') && !isListed) return
   const { own, sessions, numbers } = await openNow($)
-  const { needs, done } = newly(seen, sessions.filter(s => s.id !== own), await $.clock.now())
+  const others = sessions.filter(s => s.id !== own), now = await $.clock.now()
+  const waiting = others.filter(s => s.status === 'waiting' && now - s.since >= SOON_MS)
+  const many = isListed ? waiting.length : 0
+  if ((await read($, asking)) !== many) await update($, asking, () => many)
+  if (!has(choices, 'alert')) return
+  const { needs, done } = newly(seen, others, now)
+  const late = still(named, waiting, now), way = isListed ? '/needs' : '/go'
   const names = (list: Session[]) => list.map(s => `${numbers.get(s.id)} ${nameOf(s)}`).join(', ')
-  if (needs.length > 0) $.ui.toast(`${names(needs)} ${needs.length === 1 ? 'needs' : 'need'} you · /go`, { timeoutMs: TOAST_MS })
+  if (needs.length > 0) $.ui.toast(`${names(needs)} ${needs.length === 1 ? 'needs' : 'need'} you · ${way}`, { timeoutMs: TOAST_MS })
+  else if (late.length > 0) {
+    const long = span(now - Math.min(...late.map(s => s.since)))
+    $.ui.toast(`${names(late)} still ${late.length === 1 ? 'waits' : 'wait'} for you, ${long} by now · ${way}`,
+      { timeoutMs: TOAST_MS })
+  }
   if (done.length > 0) $.ui.toast(`${names(done)} ${done.length === 1 ? 'is' : 'are'} done · /go ${numbers.get(done[0]?.id ?? '')}`, { timeoutMs: TOAST_MS })
 }
 
