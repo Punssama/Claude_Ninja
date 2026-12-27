@@ -6,6 +6,7 @@ import { gather, number, numbered, PLATES, roll } from './clans'
 import type { Clan, Roll } from './clans'
 import { news } from './deeds'
 import type { WarNews } from './deeds'
+import { asksOf, heededAsks } from './asks'
 import { heeded, postOf } from './posts'
 import { askedIn } from '../procs'
 import { reportIn } from '../war/aid'
@@ -108,12 +109,29 @@ Promise<ReadonlyMap<string, WarNews>> {
   return wars
 }
 
+let asking: ReadonlyMap<string, ReadonlySet<string>> = new Map()
+/** The helpers that wait for the person, as their windows tell of what they ask. */
+async function askingBy($: EngineInterface, sessions: readonly Session[]):
+Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  try {
+    const posts = new Set(await $.store.keys()), found = new Map<string, ReadonlySet<string>>()
+    for (const { id } of sessions) {
+      if (!posts.has(asksOf(id))) continue
+      const asks = heededAsks(await $.store.get(asksOf(id)), id)
+      found.set(id, new Set(asks.flatMap(({ agent }) => agent ?? [])))
+    }
+    asking = found
+  } catch { /* the store is being written: what was known holds until the next look */ }
+  return asking
+}
+
 /** Everybody in the hall, this window among them. */
 export async function clansNow($: EngineInterface): Promise<Clan[]> {
   const { files, config, own, sessions } = await around($)
   await plated($, sessions)
   const others = await warsNow($, sessions)
-  const clans = await gather(kept, files, config, sessions, await $.clock.now(), { id: own, news }, FIRST, others)
+  const clans = await gather(kept, files, config, sessions, await $.clock.now(), { id: own, news },
+    FIRST, others, await askingBy($, sessions))
   // its own goes by one name all along, so that it does not leave and come again once it is told which it is
   return clans.map(clan => (clan.isOwn ? { ...clan, id: 'own' } : clan))
 }

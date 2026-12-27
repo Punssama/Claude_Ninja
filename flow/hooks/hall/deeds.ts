@@ -27,6 +27,8 @@ export type News = {
   deeds: Deed[]
   /** Who was sent out, and what for. */
   helpers: Map<string, string>
+  /** The helpers that wait for the person, by the same names. */
+  asking: ReadonlySet<string>
   claude: 'idle' | 'working' | 'done'
   /** When its last turn began, and when it ended. */
   startedAt: number
@@ -40,7 +42,8 @@ export type News = {
   war: WarNews | null
 }
 /** Nothing heard yet. */
-export const quiet = (): News => ({ deeds: [], helpers: new Map(), claude: 'idle', startedAt: 0, endedAt: 0, used: 0, needs: null, isRolling: false, war: null })
+export const quiet = (): News => ({ deeds: [], helpers: new Map(), asking: new Set(),
+  claude: 'idle', startedAt: 0, endedAt: 0, used: 0, needs: null, isRolling: false, war: null })
 /** This session's own; what other windows do is kept in news of their own. */
 export const news: News = quiet()
 

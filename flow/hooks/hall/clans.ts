@@ -82,7 +82,10 @@ export const roll = (): Roll => ({ known: new Map(), watches: new Map() })
  * Every open window, each with its news read up to now. `own` brings its news itself; `wars` is what
  * the others say of theirs.
  */
-export async function gather(kept: Roll, files: Files, config: string, sessions: readonly Session[], now: number, own: { id: string; news: News } | null, first: number, wars: ReadonlyMap<string, WarNews> = new Map()): Promise<Clan[]> {
+export async function gather(kept: Roll, files: Files, config: string, sessions: readonly Session[],
+  now: number, own: { id: string; news: News } | null, first: number,
+  wars: ReadonlyMap<string, WarNews> = new Map(),
+  asking: ReadonlyMap<string, ReadonlySet<string>> = new Map()): Promise<Clan[]> {
   number(kept.known, sessions)
   for (const id of kept.watches.keys()) if (!sessions.some(s => s.id === id)) kept.watches.delete(id)
   const clans: Clan[] = []
@@ -98,6 +101,7 @@ export async function gather(kept: Roll, files: Files, config: string, sessions:
   }
   // this window before its file is written
   if (own && !clans.some(c => c.isOwn)) clans.unshift({ id: own.id, number: 1, name: 'Claude', news: own.news, isOwn: true })
+  for (const clan of clans) clan.news.asking = asking.get(clan.id) ?? new Set()
   // Whoever is at war has a camp to itself, and takes nobody's room in the hall. Where there are more
   // than the hall holds, those that rest stay out, not the one that waits for the person.
   const rank = ({ isOwn, news }: Clan) => (isOwn ? 0 : news.needs !== null ? 1

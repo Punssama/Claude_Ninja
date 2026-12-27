@@ -175,6 +175,27 @@ test('helpers come, and go', () => {
   expect(on.people.some(p => p.id === 'own/h1')).toBe(false)
 })
 
+test('a helper that waits for the person says so itself, until it is answered', () => {
+  fresh()
+  const { show, on, pass } = opened()
+  news.helpers.set('h1', 'look around')
+  news.helpers.set('h2', 'write docs')
+  pass(80)
+  news.asking = new Set(['h1'])
+  news.needs = 'permission prompt'
+  pass(40)
+  const acts = () => on.people.filter(p => p.who === 'helper').map(p => p.act === 'wait')
+  expect(acts()).toEqual([true, false])
+  const said = () => words(on, show, SOLO, NOON).labels.map(label => label.text)
+  expect(said().filter(text => text === 'look around needs you')).toHaveLength(1)
+  expect(said().some(text => text.includes('write docs needs you'))).toBe(false)
+  news.asking = new Set()
+  news.needs = null
+  pass(40)
+  expect(acts()).toEqual([false, false])
+  expect(said().some(text => text.includes('look around needs you'))).toBe(false)
+})
+
 test('every window has its ninja, and whoever it sends out is dressed like it', () => {
   fresh()
   const { on, show, pass } = opened()

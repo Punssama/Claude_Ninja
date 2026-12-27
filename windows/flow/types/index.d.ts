@@ -105,6 +105,8 @@ export type Listing = { procs: Proc[]; now: number; note: string }
 
 /** Something a window waits for the person with. */
 export type Ask = {
+  /** The helper that asks, by the name its files go by; none where Claude itself asks. */
+  agent?: string
   /** The session, a slash, and what tells it from its others. */
   id: string
   /** Whose it is: the number its ninja wears, its name, and its folder. */

@@ -113,7 +113,7 @@ Khi một cửa sổ chờ bạn trả lời hoặc vừa xong việc dài, bạ
 
 Mở nhiều cửa sổ cùng lúc? Claude Code còn tự gửi thông báo riêng, không ghi tên phiên, nên mỗi lần hỏi bạn thấy hai cái. Vào `/config`, mục Notifications, chọn tắt để chỉ còn thông báo có tên của Claude Ninja.
 
-Gõ `/dojo needs` để thấy tất cả ở một chỗ và **trả lời luôn từ đó**, không cần chạy qua từng cửa sổ. Ai chờ lâu nhất đứng đầu, mỗi việc hiện nguyên văn lệnh hoặc câu hỏi.
+Gõ `/dojo needs` để thấy tất cả ở một chỗ và **trả lời luôn từ đó**, không cần chạy qua từng cửa sổ. Trong Dojo, đúng lính đang hỏi cũng có dấu `?` trên đầu. Ai chờ lâu nhất đứng đầu, mỗi việc hiện nguyên văn lệnh hoặc câu hỏi.
 
 ![Bốn cửa sổ đang chờ, và một thay đổi file sắp được cho phép](docs/screenshots/needs.png)
 

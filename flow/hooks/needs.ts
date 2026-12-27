@@ -87,7 +87,8 @@ async function named($: EngineInterface, what: Omit<Posted, 'id' | 'since' | 'he
 Promise<Posted> {
   const since = await $.clock.now()
   const id = `${await $.session.id()}/${since.toString(36)}-${count += 1}`
-  return { ...what, id, since, helper: agent === '' ? '' : news.helpers.get(agent) ?? 'a helper' }
+  const helper = agent === '' ? '' : news.helpers.get(agent) ?? 'a helper'
+  return { ...what, id, since, helper, ...(agent === '' ? {} : { agent }) }
 }
 async function isAsked($: EngineInterface): Promise<boolean> {
   return isInteractive && has(await recall($), 'needs')
