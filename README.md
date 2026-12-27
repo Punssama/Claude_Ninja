@@ -4,9 +4,9 @@
 
 Giao diện ninja cho Claude Code: ninja diễn lại đúng việc Claude đang làm, mỗi subagent là một phân thân, có thú đồng hành, dashboard chuyển động và một Dojo chung, nơi mọi cửa sổ Claude đang mở cùng tập để bạn ngồi xem. Phần nào không thích thì tắt, về lại Claude gốc.
 
-![Demo: ninja diễn theo việc Claude làm, Dojo chung, kéo ninja ra cửa, rồi /dojo war: chọn kế hoạch, tướng và lính ra trận, mỗi trận một doanh trại](docs/demo.webp)
+![Demo: ninja viết theo khi bạn gõ và diễn theo việc Claude làm, Dojo chung qua bốn mùa, kéo ninja ra cửa, /plist, /tell, rồi /dojo war: tướng và lính ra trận](docs/demo.webp)
 
-Không tiếng, quay một phiên demo với dữ liệu và câu trả lời giả. Bản đầy đủ 67 giây, nét hơn và tua được: [MP4](docs/demo.mp4).
+Trích từ trailer, dựng bằng chính bộ vẽ của mod với dữ liệu giả. Bản đầy đủ 100 giây, có nhạc, nét hơn và tua được: [MP4](docs/demo.mp4).
 
 ## Có gì trong đó
 
@@ -323,7 +323,7 @@ claude plugin test flow
 
 Cây thư mục, danh sách chức năng và các quy tắc của dự án nằm trong [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
 
-Video và ảnh chụp trong README lấy từ các phiên demo với dữ liệu giả.
+Trailer được dựng từ bộ vẽ của mod, ảnh chụp lấy từ các phiên demo; dữ liệu trong đó đều là giả.
 
 ## Ghi nhận
 
