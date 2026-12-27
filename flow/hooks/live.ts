@@ -142,11 +142,12 @@ export function live(drawn: Row[], memory: Memory, now: Now): Row[] {
   const line = rows[details] ?? [], meters = rows[1] ?? []
   if (isWorking) tick(line, place, memory, now.time)
   if (war !== null) {
-    lead(line, war.general)
+    // where no task stands between them, the badge comes after the words, however long they are now
+    const start = Math.max(place.to, lead(line, war.general))
     // its soldiers are helpers too, so it stands where they are counted in peace
-    const signs = badge(war, place.until - place.to - 6)
+    const signs = badge(war, place.until - start - 6)
     const glow = isMoving ? 1 - (frame - memory.war.glowsFrom) / GLOW : 0
-    signs?.forEach((cell, i) => { line[place.to + 3 + i] = tinted(cell, WHITE, glow) })
+    signs?.forEach((cell, i) => { line[start + 3 + i] = tinted(cell, WHITE, glow) })
   } else if (now.clones > 0) {
     const words = [...'影'].flatMap(ch => [ch, '']).concat([...` ${now.clones}`])
     if (place.to + 3 + words.length + 3 <= place.until) words.forEach((ch, i) => { line[place.to + 3 + i] = { ch, color: VIOLET, bold: true } })

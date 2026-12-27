@@ -75,25 +75,31 @@ function partAt(row: readonly Cell[], from: number): Cell[] {
 }
 /**
  * The model and the effort at the beginning of the row, made those the general really has: Claude Code
- * tells the dashboard what this window is set to, and nothing of what the war asks for instead.
+ * tells the dashboard what this window is set to, and nothing of what the war asks for instead. Gives
+ * the cell after its last word.
  */
-export function lead(row: Cell[], general: Force | undefined): void {
-  if (general === undefined) return
+export function lead(row: Cell[], general: Force | undefined): number {
+  if (general === undefined) return 0
   const from = 2, model = partAt(row, from) // past the frame and a blank
   const next = partAt(row, from + model.length + GAP)
   const effort = /^\S+ (?:low|medium|high|xhigh|max)$/.test(textOf(next)) ? next : []
   let until = from + model.length + (effort.length > 0 ? GAP + effort.length : 0)
   while (row[until]?.ch === ' ') until++
-  const sign = MODELS[general.model], might = EFFORTS[general.effort]
-  const short = sign === undefined ? model : marked(sign, spelled({ ...general, effort: '' }))
-  // this window's own name for it says the version too
-  const long = textOf(model).toLowerCase().includes(general.model) ? model : short
+  // one the plan leaves to this window is known by this window's own name for it
+  const said = textOf(model).toLowerCase()
+  const name = general.model !== '' ? general.model
+    : Object.keys(MODELS).find(family => said.includes(family)) ?? ''
+  const sign = MODELS[name], might = EFFORTS[general.effort]
+  const short = sign === undefined ? model : marked(sign, spelled({ model: name, effort: '' }))
+  // that name says the version too
+  const long = said.includes(name) ? model : short
   const force = might === undefined ? effort : marked(might, general.effort)
-  const forms = [long, short].map(name =>
-    (force.length > 0 ? [...name, ...blank(GAP), ...force] : name))
+  const forms = [long, short].map(who =>
+    (force.length > 0 ? [...who, ...blank(GAP), ...force] : who))
   // where there is no room for both, nothing is better than what is not true
   const form = [...forms, force].find(cells => cells.length <= until - GAP - from) ?? []
   row.splice(from, until - from, ...form, ...blank(until - from - form.length))
+  return from + form.length
 }
 
 // ---------- what changed ----------

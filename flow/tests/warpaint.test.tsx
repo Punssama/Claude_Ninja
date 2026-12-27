@@ -236,6 +236,7 @@ test('it says with what the general really thinks, not what the window is set to
   // what the plan leaves to the window is the window's
   expect(as(own, far, '', '')).toBe(row(own, far).map(c => c.ch).join(''))
   expect(as(own, far, '', 'low')).toContain('Opus 5.6   \u{f09fc} low   ')
+  expect(as(own, `   ${task}`, '', 'medium')).toContain('│ \u{f0774} Opus   \u{f1841} medium')
   // a model without an effort of its own, and what follows is no effort
   expect(as('\u{f0774} Opus 5.6', `${' '.repeat(9)}${far}`, 'opus', 'medium')).toContain('Opus 5.6   \u{f1841} medium   ')
   // where it is tight the version goes first, and what follows stays where it is
@@ -270,4 +271,13 @@ test('and leaves it out when its look is switched off', async ($, on) => {
   const drawn = JSON.stringify(await ui.drawn())
   expect(drawn).toContain('Reading')
   expect(drawn).not.toContain('戦')
+})
+
+test('the badge keeps its distance where the words have grown and no task is there', () => {
+  const line = `│ \u{f0680} Sonnet 5   \u{f09fc} low${' '.repeat(26)}$1.00 │`, wide = [...line].length
+  const rule = '─'.repeat(9), rest = '─'.repeat(wide - 22)
+  const rows = rowsOf([`╭${rule}┬${rule}┬${rest}╮`, `│${' '.repeat(wide - 2)}│`, `├${rule}┴${rule}┴${rest}┤`, line, `╰${'─'.repeat(wide - 2)}╯`].join('\n'))
+  const general = { model: '', effort: 'medium' }
+  const drawn = said(live(rows, fresh(), { ...REST, war: { ...WAR, general } }))[3]
+  expect(drawn).toContain('medium   戦')
 })
