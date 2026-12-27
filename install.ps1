@@ -156,6 +156,8 @@ catch { Write-Warning 'the colors and the dashboard were not set up: fix setting
 
 if (-not $NoShell) {
   Copy-Item -Force -LiteralPath (Join-Path $here 'shell/dojo.ps1') (Join-Path $kept 'dojo.ps1')
+  # out of a downloaded zip it is marked as from the internet, and a profile may not run it then
+  if ($isWindowsHere) { Unblock-File -LiteralPath (Join-Path $kept 'dojo.ps1') }
   if ($oldProfile) { Remove-Block $oldProfile | Out-Null }
   if (-not (Remove-Block $profileFile)) { } # said there what is wrong with it
   elseif (Test-ProfilePolicy) {

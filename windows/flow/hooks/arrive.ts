@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { Room } from '../types'
 import { standBeside } from './beside'
-import { enterHall, PANE } from './hall'
+import { enterHall, PANE, restEasel } from './hall'
 
 const ARRIVAL = { plugin: 'flow', key: 'arrival' } as const
 const arrival = atom(ARRIVAL, 'none' as 'none' | 'waiting' | 'done')
@@ -30,7 +30,10 @@ export async function arrived($: EngineInterface): Promise<void> {
 export async function welcome($: EngineInterface): Promise<void> {
   if ((await read($, arrival)) !== 'waiting') return
   await update($, arrival, () => 'done')
-  if (await standBeside($)) return
+  if (await standBeside($)) {
+    await restEasel($) // it was only called to ask about the terminal
+    return
+  }
   await update($, room, () => 'prompt')
   await enterHall($)
   await $.ui.open(DOCK)

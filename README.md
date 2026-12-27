@@ -123,7 +123,7 @@ Phần dành cho Windows nằm riêng trong [`windows/`](windows/README.md), `in
 | `/plist` | Xem, dừng session và cột RAM: có. Nhảy tới session đang có cửa sổ: chưa |
 | Kéo ninja ra cửa để dừng | Có. Mình mới thử nhấc lên và thả xuống, còn dừng session thì đã thử qua `/plist` |
 | `/tell` | Có |
-| `/dojo war` | Có, nếu giữ **One shared folder** (mặc định). Mình chưa thử với nhiệm vụ thật |
+| `/dojo war` | Có, nếu giữ **One shared folder** (mặc định). Đã chạy một trận thật với ba lính cùng lúc |
 | Bấm vào thông báo, `/go` | Chưa đưa bạn tới cửa sổ được |
 
 **Lưu ý**
@@ -138,6 +138,7 @@ Phần dành cho Windows nằm riêng trong [`windows/`](windows/README.md), `in
 - Trong cửa sổ console kiểu cũ, Windows Terminal trước 1.22, hoặc máy không cho PowerShell chạy mã, `/dojo` được vẽ bằng ký tự và mờ hơn tranh. Lệnh `dojo` thì cần terminal hiện được ảnh.
 - `/dojo war`: chưa dùng được mỗi lính một git worktree, và tướng chưa gọi thêm được tiến trình Claude khác.
 - Tranh trong Claude dựa vào cách Claude Code 2.1.358 vẽ màn hình, nên một bản Claude Code mới có thể làm hỏng. Hình bị lỗi thì đổi cỡ cửa sổ, hoặc đóng rồi mở lại Dojo.
+- Ô Dojo mở trong cửa sổ Windows Terminal bạn dùng gần nhất. Chuyển sang cửa sổ khác ngay lúc `claude --dojo` đang khởi động thì ô có thể mở ở cửa sổ đó: gõ `/dojo close` rồi `/dojo dock` để mở lại.
 - Chưa thử trên Windows 10.
 
 ## Lệnh
@@ -206,7 +207,7 @@ Sân đổi theo mùa và giờ thật: hoa anh đào, đom đóm, lá phong, ho
 
 ## `claude --dojo`: ra lệnh cho các cửa sổ
 
-Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110 cột thì nằm bên phải, hẹp hơn thì nằm ngay trên), nên menu `/`, `@file` và lịch sử dùng như bình thường.
+Dojo nằm cạnh ô prompt thật của Claude Code (cửa sổ rộng từ 110 cột thì nằm bên phải, hẹp hơn thì nằm ngay trên), nên menu `/`, `@file` và lịch sử dùng như bình thường. Trên Windows Terminal, Dojo là một ô riêng ở bên phải cửa sổ.
 
 ![Dojo ghép cạnh ô prompt](docs/screenshots/prompt.png)
 
@@ -311,6 +312,7 @@ Lệnh `/dojo` luôn còn, để bạn bật lại.
 flow/        mod (hooks, kiểu dữ liệu, test, và viewer của lệnh dojo)
 extras/      script dashboard và theme
 shell/       lệnh dojo và claude --dojo
+windows/     phần dành cho Windows, install.ps1 ghép vào khi cài
 scripts/     phần sửa settings.json dùng chung cho hai script cài
 ```
 

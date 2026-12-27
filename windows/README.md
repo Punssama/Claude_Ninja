@@ -12,12 +12,12 @@ node windows/port.mjs update           # ghi lại là đã đưa các thay đ�
 node windows/port.mjs merge <thư mục>  # ghép lên một bản chép của flow/
 ```
 
-`base.json` ghi lại từng file của `flow/` lúc phần này được làm. File nào đã đổi từ đó thì `merge` từ chối và không chép gì: Windows cài bản gốc như Linux, còn hơn cài một bản ghép không khớp.
+`base.json` ghi lại những file của `flow/` có bản riêng ở đây, đúng như lúc phần này được làm. File nào đã đổi từ đó thì `merge` từ chối và không chép gì: Windows cài bản gốc như Linux, còn hơn cài một bản ghép không khớp.
 
 Kiểm tra trước khi đưa lên (trên máy nào cũng được):
 
 ```bash
-cp -r flow /tmp/flow-windows && node windows/port.mjs merge /tmp/flow-windows
+rm -rf /tmp/flow-windows && cp -r flow /tmp/flow-windows && node windows/port.mjs merge /tmp/flow-windows
 claude plugin validate /tmp/flow-windows && claude plugin test /tmp/flow-windows
 ```
 
@@ -47,13 +47,15 @@ Mỗi khi một hàng trên màn hình đổi, Claude Code gửi `ESC[K` xóa **
 
 Vì vậy `hooks/beside.ts` mở một ô riêng của Windows Terminal (`wt -w 0 split-pane`), chạy lệnh `dojo` trong đó với `--beside <pid> <số>`. Số đó nằm trong `$.store` (`beside/<pid>`): xóa đi, hoặc ghi số mới, thì ô cũ tự đóng. Claude thoát thì nó cũng đóng. Không mở được ô thì Dojo ghép cạnh được vẽ bằng ký tự.
 
+`-w 0` là cửa sổ được dùng gần nhất, không hẳn là cửa sổ của Claude. Đổi sang cửa sổ khác trước khi ô kịp mở thì ô nằm ở cửa sổ kia. Chưa có cách hỏi Windows Terminal xem một tiến trình nằm ở cửa sổ nào.
+
 Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/pixtuoid) (MIT).
 
 ## Những chỗ khác
 
 - **Dừng session:** Windows không có TERM. `windows.ts` gửi Ctrl+C qua console của chính session, Claude Code tự dọn như khi `/exit`; sau 4 giây còn sống mới dừng hẳn. `procStart` trong file session là FILETIME (UTC) lúc tiến trình bắt đầu.
 - **Session còn sống không:** hỏi `tasklist`, vì không có `/proc`. Session bị tắt ngang để lại file trong `sessions/`.
-- **Hàm `claude` trong PowerShell** (`shell/dojo.ps1`): PowerShell nuốt dấu `--` đầu tiên, biến `a,b` thành danh sách và giữ dữ liệu pipe trong `$input`. Hàm trả lại cả ba.
+- **Hàm `claude` trong PowerShell** (`shell/dojo.ps1`): PowerShell nuốt dấu `--` đầu tiên, biến `a,b` thành danh sách và giữ dữ liệu pipe trong `$input`. Hàm trả lại cả ba. Còn một chỗ sót: hai lệnh `claude` trong ngoặc ở cùng một câu, như `(claude -- a), (claude b)`, thì vẫn mất `--`. `-k:v` tới Claude thành hai chữ `-k:` và `v`.
 - **Profile:** `install.ps1` chỉ ghi profile của PowerShell 7, và giữ nguyên mã hóa của file có sẵn. ExecutionPolicy đang chặn script thì nó không ghi, vì mỗi lần mở PowerShell sẽ báo lỗi đỏ. Khối `flow dojo` cũ trong profile của 5.1 thì được gỡ.
 
 ## Chưa chạy trên Windows
@@ -63,4 +65,4 @@ Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/
 
 ## Chưa thử
 
-Windows 10, thông báo khi Claude cần bạn, `/dojo war` với nhiệm vụ thật, kéo ninja hẳn ra cửa (đã thử nhấc lên và thả lại; dừng session thì đã thử qua `/plist`), session chạy nền, cửa sổ 171×41.
+Windows 10, thông báo khi Claude cần bạn, kéo ninja hẳn ra cửa (đã thử nhấc lên và thả lại; dừng session thì đã thử qua `/plist`), session chạy nền, cửa sổ 171×41.

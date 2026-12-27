@@ -4,9 +4,14 @@
 function claude {
   $real = (Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
   if (-not $real) { Write-Error 'claude was not found on PATH'; return }
+  # Changed in place and never built anew: 1.10 or 007 without quotes is a number to a function, and only
+  # the very object that came in still knows how it was typed
+  $rest = [Collections.ArrayList]::new($args)
   # Read,Edit without quotes is one word to a program, but a list to a function: made one word again
-  $given = New-Object Collections.Generic.List[object]
-  foreach ($a in $args) { if ($a -is [array]) { $given.Add($a -join ',') } else { $given.Add($a) } }
+  # (and a word that came in as it is would lose its -k: of -k:v on the way out)
+  for ($i = 0; $i -lt $rest.Count; $i++) {
+    if ($rest[$i] -is [array]) { $rest[$i] = $rest[$i] -join ',' } elseif ($rest[$i] -is [string]) { $rest[$i] = "$($rest[$i])" }
+  }
   # PowerShell keeps the first bare -- of a function's words for itself, and `claude mcp add x -- npx -y y`
   # means something else without it: looked up in the line that was typed, and put back where it stood
   $typed = (Get-PSCallStack)[1].Position
@@ -27,15 +32,14 @@ function claude {
         else { $before += $n; if ($isSplat) { $isSplatBefore = $true } }
       }
       # a list that was splatted in may be of any length: counted from the other end then
-      $at = if (-not $isPast) { -1 } elseif (-not $isSplatBefore) { $before } elseif (-not $isSplatAfter) { $given.Count - $after } else { -1 }
-      if ($at -ge 0 -and $at -le $given.Count) { $given.Insert($at, '--') }
+      $at = if (-not $isPast) { -1 } elseif (-not $isSplatBefore) { $before } elseif (-not $isSplatAfter) { $rest.Count - $after } else { -1 }
+      if ($at -ge 0 -and $at -le $rest.Count) { $rest.Insert($at, '--') }
     }
   }
-  $rest = @(); $isDojo = $false; $isLiteral = $false
-  foreach ($a in $given) {
-    if (-not $isLiteral -and "$a" -ceq '--dojo') { $isDojo = $true; continue }
-    if ("$a" -ceq '--') { $isLiteral = $true }
-    $rest += $a
+  $isDojo = $false; $isLiteral = $false
+  for ($i = 0; $i -lt $rest.Count -and -not $isLiteral; $i++) {
+    if ("$($rest[$i])" -ceq '--dojo') { $isDojo = $true; $rest.RemoveAt($i); $i-- }
+    elseif ("$($rest[$i])" -ceq '--') { $isLiteral = $true }
   }
   # subcommands and the modes without a screen: --dojo is only taken off
   $others = 'accept-program', 'agents', 'attach', 'auth', 'auto-mode', 'doctor', 'gateway', 'import', 'install', 'logs', 'mcp', 'plugin', 'plugins', 'purge', 'respawn', 'rm', 'setup-token', 'stop', 'kill', 'ultrareview', 'update', 'upgrade'
@@ -45,7 +49,7 @@ function claude {
     if ('-p', '--print', '--bg', '--background' -ccontains "$a") { $isDojo = $false }
   }
   if ($isDojo) {
-    if (-not $isLiteral) { $rest += '--', '/dojo prompt' }
+    if (-not $isLiteral) { $rest.AddRange(@('--', '/dojo prompt')) }
     $env:FLOW_DOJO = '1'
   }
   # what is piped in reaches a function as $input, and the program only if it is handed on

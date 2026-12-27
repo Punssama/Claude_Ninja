@@ -575,14 +575,13 @@ test('on Windows a helper paints the hall over cells left for it, and the hall i
   forget()
 })
 
-test('on Windows the docked dojo is a pane of the terminal, and goes when it is closed', async ($, on) => {
-  forget()
-  const ran: string[][] = [], kept: Record<string, unknown> = { 'beside/99': 5, 'beside/1': 3 }
+/** Windows Terminal with the helper that paints in it: says how many of those there are. */
+function stands(on: Parameters<TestBody>[1], ran: string[][]): () => number {
   // a helper that is sent away while it is being read from is no helper that has failed
-  let isReady = false, end: (() => void) | undefined
-  on('process.open', () => { isReady = true; return { value: { token: 'easel' } } as never })
+  let isReady = false, end: (() => void) | undefined, helpers = 0
+  on('process.open', () => { isReady = true; helpers += 1; return { value: { token: 'easel' } } as never })
   on('process.send', () => ({ value: undefined }) as never)
-  on('process.close', () => { end?.(); return { value: undefined } as never })
+  on('process.close', () => { helpers -= 1; end?.(); return { value: undefined } as never })
   on('process.read', () => {
     if (isReady) { isReady = false; return { value: { stream: 'stdout', text: 'ready\n' } } as never }
     return new Promise(done => { end = () => done({ deny: 'closed' } as never) })
@@ -593,6 +592,13 @@ test('on Windows the docked dojo is a pane of the terminal, and goes when it is 
     return { value: { exitCode: 0, stdout, stderr: '' } } as never
   })
   on('fs.exists', (_, e) => ({ value: plain(e.path) === '/home/me/.claude/skills/flow/viewer/dojo.mjs' }))
+  return () => helpers
+}
+
+test('on Windows the docked dojo is a pane of the terminal, and goes when it is closed', async ($, on) => {
+  forget()
+  const ran: string[][] = [], kept: Record<string, unknown> = { 'beside/99': 5, 'beside/1': 3 }
+  const helpers = stands(on, ran)
   on('ui.close', () => ({ value: undefined }) as never)
   const env = { OS: 'Windows_NT', USERPROFILE: '/home/me' }
   const { ui, opened } = await entered($, on, () => ({}), env, 'dock', kept)
@@ -610,6 +616,23 @@ test('on Windows the docked dojo is a pane of the terminal, and goes when it is 
   await dojo('dock')
   expect(ran.filter(command => command[0] === 'wt.exe').length).toBe(2)
   expect(kept['beside/1']).toBe(NOON)
+  expect(helpers()).toBe(0)
+  await ui.unmount()
+  forget()
+})
+
+test('on Windows `claude --dojo` with a prompt opens the pane, and leaves no helper behind', async ($, on) => {
+  forget()
+  const ran: string[][] = [], helpers = stands(on, ran)
+  on('ui.close', () => ({ value: undefined }) as never)
+  on('env.set', () => ({ value: undefined }) as never)
+  on('prompt.submit', (_, e) => ({ text: e.text }) as never)
+  const env = { OS: 'Windows_NT', USERPROFILE: '/home/me', FLOW_DOJO: '1' }
+  const { ui } = await entered($, on, () => ({}), env, 'close', {})
+  expect(ran.some(command => command[0] === 'wt.exe')).toBe(false)
+  await $.prompt.submit({ text: 'Fix it', origin: { kind: 'composer' }, wait: false } as never)
+  expect(ran.filter(command => command[0] === 'wt.exe').length).toBe(1)
+  expect(helpers()).toBe(0) // it was only asked about the terminal
   await ui.unmount()
   forget()
 })
