@@ -27,7 +27,7 @@ export type Choices = {
 }
 
 /** A part this mod adds to Claude Code that can be switched off, leaving what Claude Code draws itself. */
-export type Feature = 'welcome' | 'ninja' | 'hide' | 'send' | 'alert' | 'pets' | 'toasts' | 'weather' | 'dashboard' | 'words' | 'hints' | 'edge' | 'code' | 'war'
+export type Feature = 'welcome' | 'ninja' | 'hide' | 'send' | 'alert' | 'pets' | 'toasts' | 'weather' | 'dashboard' | 'words' | 'hints' | 'edge' | 'code' | 'war' | 'needs'
 
 /** Who picks the models and the efforts of a war: a ready plan, or the person, role by role. */
 export type WarMode = 'eco' | 'medium' | 'max' | 'advanced'
@@ -103,6 +103,27 @@ export type Proc = {
 }
 export type Listing = { procs: Proc[]; now: number; note: string }
 
+/** Something a window waits for the person with. */
+export type Ask = {
+  /** The session, a slash, and what tells it from its others. */
+  id: string
+  /** Whose it is: the number its ninja wears, its name, and its folder. */
+  number: number
+  name: string
+  place: string
+  /** Whether it can be answered from another window: a permission, a question with choices, or not. */
+  kind: 'permission' | 'question' | 'other'
+  tool: string
+  /** The helper that asks; empty where Claude does itself. */
+  helper: string
+  /** The whole of what is asked, line by line. */
+  text: string
+  options: { label: string; description: string }[]
+  since: number
+}
+/** Everybody who waits, the longest first. */
+export type Needs = { asks: Ask[]; now: number; note: string; isOff: boolean }
+
 /** How many hearts each companion has for this person. */
 export type Hearts = Record<PetName, number>
 
@@ -116,7 +137,8 @@ export type Said = { id: number; text: string }
 /** The clock of the dashboard: `time` in milliseconds; at rest it does not tick. */
 export type Pulse = { frame: number; time: number; isMoving: boolean }
 /** The parts of the dojo. */
-export type Room = 'companions' | 'outfit' | 'season' | 'scrolls' | 'hall' | 'prompt' | 'settings'
+export type Room =
+  'companions' | 'outfit' | 'season' | 'scrolls' | 'hall' | 'prompt' | 'settings' | 'needs'
 
 export type Tone = 'gold' | 'blue' | 'violet' | 'green' | 'amber' | 'red' | 'faint'
 /** A dojo one can go to: the one that windows share, or the camp of one at war. */
@@ -197,6 +219,9 @@ declare module 'claude-code' {
       /** Whether the dojo covers the window, so that nothing behind it needs to move. */
       isCovered: boolean
       listing: Listing
+      needs: Needs
+      /** How many other windows wait for the person, for the dashboard. */
+      asking: number
       /** Null while there is no war. */
       campaign: Campaign | null
       table: WarTable

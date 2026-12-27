@@ -72,6 +72,38 @@ test('it calls only when the person looks elsewhere, takes the call back, and /g
   expect((await go('1')).text).toBe('You are in that window.')
 })
 
+test('on Windows the call is a notification of Windows, taken back once it is answered', async ($, on) => {
+  const clock = mock.clock(on, { now: NOON })
+  mock.env(on, { CLAUDE_CONFIG_DIR: '/c', USERPROFILE: '/home/me', OS: 'Windows_NT' })
+  const ran: { argv: string[]; stdin: unknown }[] = []
+  on('state.get', { plugin: 'engine', key: 'focus' }, () => ({ value: { value: 'blurred', version: 1 } }) as never)
+  on('process.hookEnv', () => ({ value: { CLAUDE_CODE_SESSION_ID: 'own' } }) as never)
+  on('process.run', (_, e) => {
+    const argv = [...(e.argv as string[])], stdin = (e as { init?: { stdin?: unknown } }).init?.stdin
+    if (argv[0] !== 'tasklist') ran.push({ argv, stdin })
+    const stdout = ['11', '12'].map(pid => `"claude.exe","${pid}","Console","1","9 K"`).join('\n')
+    return { value: { exitCode: 0, stdout, stderr: '' } } as never
+  })
+  on('fs.exists', () => ({ value: true }))
+  on('fs.list', (_, e) => ({ value: plain(e.path) === '/c/sessions' ? [{ name: '1.json' }, { name: '2.json' }] : [] }) as never)
+  on('fs.stat', (_, e) => (FILES[plain(e.path)] === undefined ? (() => { throw new Error('missing') })() : { value: { size: 999, mtimeMs: 1 } }) as never)
+  on('fs.read', (_, e) => ({ value: JSON.stringify(FILES[plain(e.path)] ?? {}) }) as never)
+  on('store.get', () => ({ value: undefined }) as never)
+  on('session.state', (_, e) => ({ status: e.status }))
+  await $.session.state({ status: 'busy' })
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  await clock.advance(4000)
+  expect(ran.map(one => one.argv[0])).toEqual(['powershell.exe'])
+  // the words are never part of the command
+  expect(ran[0]?.argv.join(' ')).not.toContain('needs you')
+  expect(JSON.parse(String(ran[0]?.stdin))).toEqual({
+    tag: 'own', title: '1 shop needs you', body: 'Waiting for permission prompt · me/shop',
+  })
+  await $.session.state({ status: 'busy' })
+  await clock.advance(10)
+  expect(ran[1]?.argv.at(-1)).toContain('History.Remove')
+})
+
 test('the window that is looked at tells once of each wait and of long work that ended', () => {
   const at = (id: string, status: 'busy' | 'waiting' | 'idle', since: number) => ({
     pid: 1, id, cwd: '/w', folder: 'w', title: '', status, since, began: 1, needs: '', isBackground: false, job: '', procStart: '',

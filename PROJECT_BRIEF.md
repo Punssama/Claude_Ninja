@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.17.2 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.17.2-windows.3 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.0-windows.2 (`windows/flow/.claude-plugin/plugin.json`), bản windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; hai chỗ sửa của windows.2 thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -76,7 +76,10 @@ flow/                     MOD (Linux, macOS)
 
     plist.tsx, list.tsx, procs.ts   /plist
     tell.tsx              /tell
-    alert.ts              gọi bạn khi session cần, và /go
+    alert.ts              gọi bạn khi session cần, nhắc lại, đếm ai đang chờ, và /go
+    needs.ts              /needs: báo việc đang hỏi cho cửa sổ khác, và nhận câu trả lời từ đó
+    hall/asks.ts          việc đang hỏi và câu trả lời được ghi trong $.store thế nào (thuần)
+    dojo/needs.ts         phòng Needs: cách vẽ, và các chốt chống duyệt nhầm (thuần)
   viewer/                 lệnh `dojo` ngoài terminal, dùng lại hooks/hall; choose.ts: màn hình chọn dojo
   tests/                  test, chạy bằng `claude plugin test flow`
 ```
@@ -96,6 +99,7 @@ flow/                     MOD (Linux, macOS)
 | `/plist` | Mọi session Claude Code trên máy: mở hoặc dừng |
 | `/tell <số> <lời nhắn>` | Nhắn cho Claude ở cửa sổ khác |
 | `/go [số]` | Nhảy tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
+| `/needs`, `/dojo needs` | Mọi cửa sổ đang chờ bạn, trả lời luôn từ đó |
 
 ### Ở terminal
 
@@ -108,9 +112,10 @@ flow/                     MOD (Linux, macOS)
 
 ### Phím
 
-- **Trong Dojo:** `1` đến `6` đổi tab, mũi tên hoặc `hjkl` để chọn, `Enter` chọn, `t` đổi ánh sáng, `y` ra sân, `d` sang dojo khác, `Esc` đóng; giữ chuột kéo ninja ra cửa để dừng session đó.
+- **Trong Dojo:** `1` đến `7` đổi tab, mũi tên hoặc `hjkl` để chọn, `Enter` chọn, `t` đổi ánh sáng, `y` ra sân, `d` sang dojo khác, `Esc` đóng; giữ chuột kéo ninja ra cửa để dừng session đó.
 - **Lệnh `dojo`:** `Tab` hoặc `d` sang dojo khác, `m` về màn hình chọn, `t`, `y`, `q`. Màn hình chọn: mũi tên và `Enter`, số, hoặc bấm chuột.
 - **Bảng war:** mũi tên để chọn và đổi, `Enter` xuất trận hoặc áp dụng, `x` hai lần rút quân, `Esc` đóng.
+- **Phòng Needs:** mũi tên và `Enter`; `a` cho phép, `d` từ chối, rồi `y` để xác nhận (`n` để thôi); `g` tới cửa sổ đó.
 - **`/plist`:** `Enter` mở, `k` hai lần dừng, `r` đọc lại. Session đang chọn vừa kết thúc thì không session nào được chọn thay, để bấm thừa `k` không dừng nhầm; mũi tên chọn tiếp từ chỗ cũ.
 
 ## Chức năng
@@ -123,11 +128,46 @@ flow/                     MOD (Linux, macOS)
 | Dojo | Một sảnh chung cho mọi cửa sổ, mỗi cửa sổ một số và một màu; đông thì ra sân; theo mùa và giờ thật |
 | Dashboard | Giới hạn 5 giờ, context, giới hạn tuần, model, việc đang làm, chi phí; có chuyển động |
 | Quản lý session | `/plist`, kéo ninja ra cửa |
-| Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài; bấm để nhảy tới |
+| Gọi bạn | Thông báo khi session cần bạn hoặc xong việc dài, nhắc lại sau mỗi 5 phút; bấm để nhảy tới |
+| Needs | Xin quyền và câu hỏi của mọi cửa sổ, kể cả subagent và session nền, xem và trả lời ở một chỗ; dashboard hiện `用` và số việc đang chờ |
 | War | Claude là tướng, chia việc cho lính (subagent), Metsuke duyệt, tướng báo cáo |
 | Giao diện khi có war | Dojo thành doanh trại, ninja mặc quân phục, dashboard đỏ thẫm có huy hiệu quân số, model và effort thật của tướng (cả ba vai thì ở dòng `flow: 戦 War` phía trên); tắt trận thì về như cũ |
 | Nhiều dojo | Mỗi trận một doanh trại chỉ có người của trận đó; các cửa sổ khác ở Dojo chung. Có từ hai dojo thì hiện tab |
 | Lặt vặt | Theme Samurai, thời tiết, chữ chờ, vạch đỏ ở prompt, tiêu đề khối code |
+
+### Needs
+
+**Để làm gì:** mở nhiều cửa sổ Claude, cửa sổ nào cũng có thể đứng chờ bạn. Tab 7 của Dojo gom hết lại một chỗ để đọc và trả lời, không phải đi từng cửa sổ.
+
+**Cách dùng:** gõ `/needs` ở bất kỳ cửa sổ nào. Dòng trên cùng là việc chờ lâu nhất và được mở sẵn; khung bên dưới có lệnh đầy đủ và tên việc của subagent đang hỏi.
+
+- `a` cho phép hoặc `d` từ chối, rồi `y` để gửi (`n` là thôi). Câu hỏi thì chọn đáp án rồi `y`. `g` tới cửa sổ đó.
+- Lệnh dài phải bấm `Read on` tới cuối mới có nút Allow.
+- Trả lời xong thì không việc nào tự mở tiếp: bấm `↓` để mở việc kế.
+- Vẫn trả lời ở cửa sổ gốc được, bên nào trước thì tính bên đó.
+- Kế hoạch (`ExitPlanMode`), câu hỏi chọn nhiều đáp án và nhiều câu hỏi cùng lúc chỉ xem được ở đây, trả lời thì tới cửa sổ gốc.
+- Dashboard hiện `用` và số cửa sổ đang chờ; ai chờ quá 5 phút thì được nhắc lại. Tắt bằng công tắc Needs you.
+
+**Cách hoạt động:** mỗi cửa sổ ghi việc nó đang hỏi vào `needs/<session>` trong `$.store`; cửa sổ khác ghi câu trả lời vào `answer/<session>/<việc>`, cửa sổ hỏi đọc 0,7 giây một lần **chỉ khi đang có việc hỏi**. Cửa sổ không có mod này, hoặc hỏi thứ không hook nào nghe được, thì chỉ hiện là đang chờ.
+
+- **Xin quyền của Claude chính:** hook `classic.PermissionRequest` chạy song song với hộp hỏi, bên nào trả lời trước thì tính. Hook chỉ có vài giây của riêng nó, nhưng lúc chờ một chương trình thì không bị tính giờ, nên nó chờ `cat` (Windows: `findstr`) cho tới khi được đóng.
+- **Xin quyền của subagent:** hộp hỏi **chờ hook xong mới hiện**, nên hook phải buông ngay, nếu không subagent đứng chờ mà không ai thấy. Có câu trả lời từ xa thì `helped` gọi `next(e)` lần thứ hai, và lần này hook cho phép. Hộp cũ còn đó tới khi lệnh chạy xong, nên `tool.run` chặn lần chạy thứ hai.
+- **Câu hỏi (`AskUserQuestion`):** trả lời thay ngay ở `tool.call`.
+- Hook không được báo khi bạn trả lời tại cửa sổ gốc: `callEnded` và `tool.run` cho biết việc đã xong.
+- Bấm `Esc` ở cửa sổ gốc thì Claude Code ngắt ngang hook mà **không** tắt chương trình hook đang chờ: `hold` phải tự đóng nó khi hết chờ, dù kết thúc kiểu gì.
+- `claude -p` không có ai ngồi đó nên không giữ gì cả.
+
+Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể cả chọn đáp án cho câu hỏi, đều xác nhận bằng **phím khác** (khung không báo phím đang bị giữ, nên bấm hai lần cùng một phím là không đủ); nội dung dài phải xem tới cuối; việc đang mở biến mất thì không việc nào được mở thay; ký tự tàng hình và đổi chiều chữ được viết ra thành `\u{...}`; quá 30000 ký tự thì chỉ xem; mỗi lần chỉ cho phép một việc.
+
+**Đã thử (27/12/2026):**
+
+- Linux, cửa sổ thật với câu trả lời giả lập: cho phép, từ chối, trả lời ở cửa sổ gốc, câu hỏi, lệnh dài, hai cửa sổ cùng hỏi, hai lệnh giống hệt nhau, giữ phím, nhấp đúp bằng chuột, `Esc`, nhắc sau 5 phút, thông báo và bấm vào nó, tắt công tắc, `claude -p`.
+- Linux, war thật với hai lính Haiku cùng xin quyền: cho phép một, từ chối một, tướng báo lại đúng.
+- Windows: bản đầu (windows.1).
+
+**Lỗi đã gặp và đã sửa, đừng để quay lại:** giữ `Enter` tự chọn đáp án đầu tiên của câu hỏi (vì thế câu hỏi cũng phải xác nhận); `Esc` để lại tiến trình `cat`. Cả hai có test trong `tests/needs.test.tsx`.
+
+**Chưa thử:** hai chỗ sửa đó trên Windows thật; giữ một việc đang hỏi hơn một giờ. Khi duyệt subagent từ xa, lệnh đi qua các bước kiểm tra hai lần, nên hook `PreToolUse` riêng của người dùng có thể chạy hai lần (mới đọc từ code).
 
 ### War
 
@@ -149,7 +189,7 @@ Xem dojo nào (`venueFor` trong `hall/venues.ts`): cái được chọn bằng t
 
 ### Công tắc (`/dojo settings`)
 
-Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, Call me, Talk, Toasts, Weather, Dashboard, Dashboard motion, Spinner words, Example prompts, Prompt edge, Code headers, War look, Samurai colors.
+Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, Call me, Needs you, Talk, Toasts, Weather, Dashboard, Dashboard motion, Spinner words, Example prompts, Prompt edge, Code headers, War look, Samurai colors.
 
 ## Quy tắc đã chốt
 
@@ -178,7 +218,9 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 
 ## Giới hạn của Claude Code đã gặp (2.1.358)
 
-- `prompt.submit`, `session.start`, `session.end`, `ui.close` chỉ móc được một lần khi không có matcher: gom vào `register.tsx`.
+- `prompt.submit`, `session.start`, `session.end`, `ui.close`, `tool.call` chỉ móc được một lần khi không có matcher: gom vào `register.tsx` và `mascots.tsx`.
+- `$.command.run` gọi một lệnh của chính mod này từ trong hook của nó thì không có câu trả lời: dùng chung một hàm.
+- `$` chỉ được truyền vào hàm khai báo bằng `function` ở đầu file, không vào hàm mũi tên của file khác.
 - `session.state` báo `busy` cả khi một lệnh `/` đang chạy: muốn biết Claude có đang làm thì dùng `turn.start` và `turn.complete`.
 - Chữ một lệnh trả về giữa lượt chỉ hiện khi hết lượt; toast hiện ngay (nhưng bị trang toàn màn hình che).
 - Loại subagent đăng ký giữa lượt chỉ gọi được từ lượt sau.
@@ -195,3 +237,4 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 - `$.prompt.submit` từ chối chữ bắt đầu bằng `/`: dùng `$.command.run`.
 - Worktree của subagent tạo từ `origin/<nhánh chính>`, không phải từ HEAD.
 - JetBrainsMono Nerd Font Mono thiếu nhiều ký hiệu nhỏ: chỉ dùng ký tự đã có trong code.
+- Bấm `Esc` thì hook đang chạy bị ngắt, nhưng chương trình nó mở bằng `$.process.open` vẫn sống: đóng nó trong `finally`.

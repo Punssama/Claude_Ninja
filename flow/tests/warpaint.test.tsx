@@ -262,6 +262,14 @@ const mounted = (on: On, off: string[]) => {
     },
   } as const
 }
+test('whoever waits is counted beside the task, in peace and in war, and first where it is tight', () => {
+  const row = (over: Partial<Now>, col = 30) =>
+    said(live(drawing(col, 'Reading'), fresh(), { ...REST, war: null, ...over }))[3]!
+  expect(row({ asking: 2 })).toContain('用 2')
+  expect(row({ asking: 0 })).not.toContain('用')
+  expect(row({ asking: 2, clones: 3 })).toMatch(/用 2 {3}影 3/)
+  expect(row({ asking: 2, war: WAR })).toMatch(/用 2 {3}戦/)
+})
 test('the dashboard asks for the war', async ($, on) => {
   const ui = await $.ui.mount(mounted(on, []))
   expect(JSON.stringify(await ui.drawn())).toContain('戦')

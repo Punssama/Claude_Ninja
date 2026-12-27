@@ -31,6 +31,8 @@ export type Now = {
   time: number
   /** The war that is on, if it is to be seen; see `warpaint`. */
   war?: WarSight | null
+  /** How many other windows wait for the person. */
+  asking?: number
 }
 export type Memory = {
   shape: string
@@ -124,6 +126,10 @@ function hear(memory: Memory, drawn: Row[], now: Now, still: (r: number, c: numb
   Object.assign(memory, { isWorking: now.isWorking, cheers: now.cheers, scares: now.scares })
 }
 
+/** A wide sign and how many. */
+const sign = (kanji: string, count: number, color: string): Cell[] =>
+  [kanji, '', ...` ${count}`].map((ch): Cell => ({ ch, color, bold: true }))
+
 /** The dashboard as it looks at this moment. */
 export function live(drawn: Row[], memory: Memory, now: Now): Row[] {
   const { frame, isMoving, isWorking, war = null } = now
@@ -141,17 +147,21 @@ export function live(drawn: Row[], memory: Memory, now: Now): Row[] {
   const rows = drawn.map(row => row.map(cell => (cell.color === FRAME ? { ...cell, color: war === null ? base : lacquer(cell.ch) } : cell)))
   const line = rows[details] ?? [], meters = rows[1] ?? []
   if (isWorking) tick(line, place, memory, now.time)
-  if (war !== null) {
-    // where no task stands between them, the badge comes after the words, however long they are now
-    const start = Math.max(place.to, lead(line, war.general))
-    // its soldiers are helpers too, so it stands where they are counted in peace
-    const signs = badge(war, place.until - start - 6)
-    const glow = isMoving ? 1 - (frame - memory.war.glowsFrom) / GLOW : 0
-    signs?.forEach((cell, i) => { line[start + 3 + i] = tinted(cell, WHITE, glow) })
-  } else if (now.clones > 0) {
-    const words = [...'影'].flatMap(ch => [ch, '']).concat([...` ${now.clones}`])
-    if (place.to + 3 + words.length + 3 <= place.until) words.forEach((ch, i) => { line[place.to + 3 + i] = { ch, color: VIOLET, bold: true } })
+  // what is told beside the task stands one after the other, each only where there is room for it
+  let from = place.to
+  const say = (cells: Cell[] | null) => {
+    if (cells === null || from + 3 + cells.length + 3 > place.until) return
+    cells.forEach((cell, i) => { line[from + 3 + i] = cell })
+    from += 3 + cells.length
   }
+  // where no task stands between them, the signs come after the words, however long those are now
+  if (war !== null) from = Math.max(from, lead(line, war.general))
+  if ((now.asking ?? 0) > 0) say(sign('用', now.asking ?? 0, C.sakura)) // whoever waits comes first
+  if (war !== null) {
+    // its soldiers are helpers too, so it stands where they are counted in peace
+    const glow = isMoving ? 1 - (frame - memory.war.glowsFrom) / GLOW : 0
+    say(badge(war, place.until - from - 6)?.map(cell => tinted(cell, WHITE, glow)) ?? null)
+  } else if (now.clones > 0) say(sign('影', now.clones, VIOLET))
 
   // the meters: at rest where they are, else on their way there
   sliders(meters).filter(s => s.to <= right).forEach(({ from, to }, k) => {

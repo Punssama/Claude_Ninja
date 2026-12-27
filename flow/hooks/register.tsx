@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { alert } from './alert'
+import { alert, askingNow } from './alert'
 import { welcome } from './arrive'
 import { C, gradient, mix } from './paint'
 import { count, dayOf, promptTimes } from './stats'
@@ -9,6 +9,7 @@ import { standing } from './rank'
 import { dashboard, drawnFor, rowsOf } from './dashboard'
 import { fold } from './fold'
 import { gate, keepRoom } from './gate'
+import { needs } from './needs'
 import { plist } from './plist'
 import { tell } from './tell'
 import { leaveTalk, ordersFor, war, warNow } from './war'
@@ -75,6 +76,7 @@ export const register: Register = on => {
   mascots(on)
   gate(on)
   plist(on)
+  needs(on)
   alert(on)
   war(on)
 
@@ -181,7 +183,8 @@ export const register: Register = on => {
     if (read.text !== exact) read = { text: exact, rows: rowsOf(exact) }
     const pulse = await pulseNow($)
     const sight = has(picked, 'war') ? await warNow($) : null
-    const rows = live(read.rows, memory, { ...pulse, ...(await eventsNow($)), isWorking: e.props.isWorking, outfit: await outfitNow($, picked), war: sight })
+    const rows = live(read.rows, memory, { ...pulse, ...(await eventsNow($)), isWorking: e.props.isWorking, outfit: await outfitNow($, picked), war: sight,
+      asking: has(picked, 'needs') ? await askingNow($) : 0 })
     const drawn = dashboard($.ui.resolve(e), rows, columns, side, pulse.isMoving)
     if (drawn === null) return next(e)
     side = drawn.side
