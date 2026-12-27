@@ -637,6 +637,26 @@ test('on Windows `claude --dojo` with a prompt opens the pane, and leaves no hel
   forget()
 })
 
+test('on Windows a helper that is still starting goes too when nobody looks any more', async ($, on) => {
+  forget()
+  let helpers = 0, end: (() => void) | undefined
+  on('process.open', () => { helpers += 1; return { value: { token: 'easel' } } as never })
+  on('process.send', () => ({ value: undefined }) as never)
+  on('process.close', () => { helpers -= 1; end?.(); return { value: undefined } as never })
+  // it is long in coming, and never says that it is ready
+  on('process.read', () => new Promise(done => { end = () => done({ deny: 'closed' } as never) }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: '"claude.exe","1","Console","1","9 K"', stderr: '' } }) as never)
+  on('ui.close', () => ({ value: undefined }) as never)
+  const { ui, pass } = await entered($, on, () => ({}), { OS: 'Windows_NT', USERPROFILE: '/home/me' }, 'hall', {})
+  await pass(4)
+  expect(helpers).toBe(1)
+  await $.command.run({ command: 'dojo', args: 'close', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 92 } } as never)
+  await pass(8 * 31)
+  expect(helpers).toBe(0)
+  await ui.unmount()
+  forget()
+})
+
 test('when Claude asks something the dojo gives way, and one press leads back in', async ($, on) => {
   const { ui, pass, opened, seen } = await entered($, on, () => ({}))
   await pass(4)
