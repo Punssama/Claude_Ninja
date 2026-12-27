@@ -35,7 +35,7 @@ Cần nhớ khi sửa:
 
 - Dưới tranh, tiến trình đó để lại một loại dấu cách khác nhau theo hàng (`Marks`), để nhận ra màn hình đã trôi.
 - Mỗi cảnh mới phải đổi màu của U+2800 (`fillerOf` trong `hall.ts`). Chỉ khi đó Claude Code mới viết lại mọi ô.
-- Nó tự kiểm tra cửa sổ có thuộc Windows Terminal 1.22 trở lên không, vì PowerShell mở từ Start không có `WT_SESSION`. Không phải, hoặc nó hỏng, thì sảnh được vẽ bằng ký tự (`hall/mosaic.ts`, `ink.tsx`).
+- Nó tự kiểm tra cửa sổ có thuộc Windows Terminal 1.22 trở lên không, vì PowerShell mở từ Start không có `WT_SESSION`. Console kiểu cũ mở ra từ trong Windows Terminal thì ngược lại: có `WT_SESSION` mà không phải, nên loại cửa sổ (`ConsoleWindowClass`) được xem trước. Không phải, hoặc nó hỏng, thì sảnh được vẽ bằng ký tự (`hall/mosaic.ts`, `ink.tsx`). Ở đó vẫn kéo được ninja ra cửa, chỉ không có chữ trên cửa.
 - Đóng Dojo rồi thì trong vòng khoảng một phút nó được cho nghỉ. Claude thoát thì nó thoát theo.
 - Sixel trong Windows Terminal tính mỗi ô là 10×20 điểm, bất kể phông chữ.
 - Tiến trình đó cần khoảng nửa giây để khởi động, vì PowerShell biên dịch C# mỗi lần. Trong lúc ấy chỗ của sảnh để trống.
@@ -65,4 +65,4 @@ Cách vẽ sixel và ký tự học theo [pixtuoid](https://github.com/pixtuoid/
 
 ## Chưa thử
 
-Windows 10, thông báo khi Claude cần bạn, kéo ninja hẳn ra cửa (đã thử nhấc lên và thả lại; dừng session thì đã thử qua `/plist`), session chạy nền, cửa sổ 171×41.
+Windows 10, thông báo khi Claude cần bạn, session chạy nền, cửa sổ rộng hơn 140 cột.

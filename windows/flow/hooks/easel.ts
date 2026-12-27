@@ -38,6 +38,8 @@ namespace Flow { public static class Easel {
   [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,
     out uint process);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window,
+    StringBuilder name, int size);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFileW(
     string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr like);
   [DllImport("kernel32.dll")] static extern bool GetConsoleScreenBufferInfo(IntPtr screen,
@@ -62,10 +64,15 @@ namespace Flow { public static class Easel {
   static bool isOver;
 
   // Sixels are shown by Windows Terminal from 1.22 on. A console it has taken over, as from the start
-  // menu, has no word of it in its environment, but its window belongs to it all the same.
+  // menu, has no word of it in its environment, but its window belongs to it all the same. And a console
+  // with a window of its own that was opened from there has that word, and is none.
   static bool IsShown(bool isNamed) {
     uint owner;
-    GetWindowThreadProcessId(GetAncestor(GetConsoleWindow(), 3), out owner);
+    IntPtr console = GetConsoleWindow();
+    StringBuilder kind = new StringBuilder(64);
+    GetClassNameW(console, kind, kind.Capacity);
+    if (kind.ToString() == "ConsoleWindowClass") return false;
+    GetWindowThreadProcessId(GetAncestor(console, 3), out owner);
     try {
       Process terminal = Process.GetProcessById((int)owner);
       if (terminal.ProcessName != "WindowsTerminal") return isNamed;
@@ -272,6 +279,10 @@ async function begin(
   const { token } = await $.process.open({
     argv: helper(pid, (await $.env.get('WT_SESSION')) !== undefined),
   })
+  if (own !== calls) { // it was sent away before it had begun
+    await $.process.close({ token })
+    return
+  }
   child = token
   await $.process.send({ token, text: `${SOURCE}\n${END}\n` })
   for (;;) {
@@ -296,14 +307,14 @@ export async function isInTerminal($: EngineInterface, pid: number): Promise<boo
 export async function send($: EngineInterface, text: string): Promise<void> {
   if (child !== null && state === 'up') await $.process.send({ token: child, text })
 }
-/** Nobody looks any more. */
+/** Nobody looks any more. One that is still starting goes too, unless somebody waits for its word. */
 export async function dismiss($: EngineInterface): Promise<void> {
   const token = child
-  if (token === null || state !== 'up') return
+  if (state !== 'up' && (state !== 'starting' || waiting.length > 0)) return
   calls += 1
   child = null
   state = 'none'
-  await $.process.close({ token })
+  if (token !== null) await $.process.close({ token })
 }
 /** As if it had never been called, for tests. */
 export function forget(): void { calls += 1; child = null; state = 'none'; waiting = [] }
