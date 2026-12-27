@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.0-windows.2 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5. Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.0 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.0-windows.2 (`windows/flow/.claude-plugin/plugin.json`), bản windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; hai chỗ sửa của windows.2 thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -137,7 +137,18 @@ flow/                     MOD (Linux, macOS)
 
 ### Needs
 
-Mỗi cửa sổ ghi việc nó đang hỏi vào `needs/<session>` trong `$.store`; cửa sổ khác ghi câu trả lời vào `answer/<session>/<việc>`, cửa sổ hỏi đọc 0,7 giây một lần **chỉ khi đang có việc hỏi**. Cửa sổ không có mod này, hoặc hỏi thứ không hook nào nghe được, thì chỉ hiện là đang chờ.
+**Để làm gì:** mở nhiều cửa sổ Claude, cửa sổ nào cũng có thể đứng chờ bạn. Tab 7 của Dojo gom hết lại một chỗ để đọc và trả lời, không phải đi từng cửa sổ.
+
+**Cách dùng:** gõ `/needs` ở bất kỳ cửa sổ nào. Dòng trên cùng là việc chờ lâu nhất và được mở sẵn; khung bên dưới có lệnh đầy đủ và tên việc của subagent đang hỏi.
+
+- `a` cho phép hoặc `d` từ chối, rồi `y` để gửi (`n` là thôi). Câu hỏi thì chọn đáp án rồi `y`. `g` tới cửa sổ đó.
+- Lệnh dài phải bấm `Read on` tới cuối mới có nút Allow.
+- Trả lời xong thì không việc nào tự mở tiếp: bấm `↓` để mở việc kế.
+- Vẫn trả lời ở cửa sổ gốc được, bên nào trước thì tính bên đó.
+- Kế hoạch (`ExitPlanMode`), câu hỏi chọn nhiều đáp án và nhiều câu hỏi cùng lúc chỉ xem được ở đây, trả lời thì tới cửa sổ gốc.
+- Dashboard hiện `用` và số cửa sổ đang chờ; ai chờ quá 5 phút thì được nhắc lại. Tắt bằng công tắc Needs you.
+
+**Cách hoạt động:** mỗi cửa sổ ghi việc nó đang hỏi vào `needs/<session>` trong `$.store`; cửa sổ khác ghi câu trả lời vào `answer/<session>/<việc>`, cửa sổ hỏi đọc 0,7 giây một lần **chỉ khi đang có việc hỏi**. Cửa sổ không có mod này, hoặc hỏi thứ không hook nào nghe được, thì chỉ hiện là đang chờ.
 
 - **Xin quyền của Claude chính:** hook `classic.PermissionRequest` chạy song song với hộp hỏi, bên nào trả lời trước thì tính. Hook chỉ có vài giây của riêng nó, nhưng lúc chờ một chương trình thì không bị tính giờ, nên nó chờ `cat` (Windows: `findstr`) cho tới khi được đóng.
 - **Xin quyền của subagent:** hộp hỏi **chờ hook xong mới hiện**, nên hook phải buông ngay, nếu không subagent đứng chờ mà không ai thấy. Có câu trả lời từ xa thì `helped` gọi `next(e)` lần thứ hai, và lần này hook cho phép. Hộp cũ còn đó tới khi lệnh chạy xong, nên `tool.run` chặn lần chạy thứ hai.
@@ -147,6 +158,16 @@ Mỗi cửa sổ ghi việc nó đang hỏi vào `needs/<session>` trong `$.stor
 - `claude -p` không có ai ngồi đó nên không giữ gì cả.
 
 Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể cả chọn đáp án cho câu hỏi, đều xác nhận bằng **phím khác** (khung không báo phím đang bị giữ, nên bấm hai lần cùng một phím là không đủ); nội dung dài phải xem tới cuối; việc đang mở biến mất thì không việc nào được mở thay; ký tự tàng hình và đổi chiều chữ được viết ra thành `\u{...}`; quá 30000 ký tự thì chỉ xem; mỗi lần chỉ cho phép một việc.
+
+**Đã thử (27/12/2026):**
+
+- Linux, cửa sổ thật với câu trả lời giả lập: cho phép, từ chối, trả lời ở cửa sổ gốc, câu hỏi, lệnh dài, hai cửa sổ cùng hỏi, hai lệnh giống hệt nhau, giữ phím, nhấp đúp bằng chuột, `Esc`, nhắc sau 5 phút, thông báo và bấm vào nó, tắt công tắc, `claude -p`.
+- Linux, war thật với hai lính Haiku cùng xin quyền: cho phép một, từ chối một, tướng báo lại đúng.
+- Windows: bản đầu (windows.1).
+
+**Lỗi đã gặp và đã sửa, đừng để quay lại:** giữ `Enter` tự chọn đáp án đầu tiên của câu hỏi (vì thế câu hỏi cũng phải xác nhận); `Esc` để lại tiến trình `cat`. Cả hai có test trong `tests/needs.test.tsx`.
+
+**Chưa thử:** hai chỗ sửa đó trên Windows thật; giữ một việc đang hỏi hơn một giờ. Khi duyệt subagent từ xa, lệnh đi qua các bước kiểm tra hai lần, nên hook `PreToolUse` riêng của người dùng có thể chạy hai lần (mới đọc từ code).
 
 ### War
 
@@ -216,3 +237,4 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 - `$.prompt.submit` từ chối chữ bắt đầu bằng `/`: dùng `$.command.run`.
 - Worktree của subagent tạo từ `origin/<nhánh chính>`, không phải từ HEAD.
 - JetBrainsMono Nerd Font Mono thiếu nhiều ký hiệu nhỏ: chỉ dùng ký tự đã có trong code.
+- Bấm `Esc` thì hook đang chạy bị ngắt, nhưng chương trình nó mở bằng `$.process.open` vẫn sống: đóng nó trong `finally`.
