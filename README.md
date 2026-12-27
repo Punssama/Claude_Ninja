@@ -45,7 +45,7 @@ Mới chạy thử trên Linux với kitty và Windows 11 với Windows Terminal
 | `/tell` | Có |
 | `/plist` | Xem, dừng session, mở session chạy nền: có. Nhảy tới session đang có cửa sổ: chưa |
 | Kéo ninja ra cửa để dừng | Có |
-| `/needs`, thông báo của Windows | Có. Bấm vào thông báo thì chưa tới được cửa sổ đó |
+| `/dojo needs`, thông báo của Windows | Có. Bấm vào thông báo thì chưa tới được cửa sổ đó |
 | `/dojo war` | Có, nếu giữ **One shared folder** (mặc định). Chưa dùng được mỗi lính một git worktree, và tướng chưa gọi thêm được tiến trình Claude khác |
 | `/go` | Chỉ mở được session chạy nền |
 
@@ -113,7 +113,7 @@ Khi một cửa sổ chờ bạn trả lời hoặc vừa xong việc dài, bạ
 
 Mở nhiều cửa sổ cùng lúc? Claude Code còn tự gửi thông báo riêng, không ghi tên phiên, nên mỗi lần hỏi bạn thấy hai cái. Vào `/config`, mục Notifications, chọn tắt để chỉ còn thông báo có tên của Claude Ninja.
 
-Gõ `/needs` để thấy tất cả ở một chỗ và **trả lời luôn từ đó**, không cần chạy qua từng cửa sổ. Ai chờ lâu nhất đứng đầu, mỗi việc hiện nguyên văn lệnh hoặc câu hỏi.
+Gõ `/dojo needs` để thấy tất cả ở một chỗ và **trả lời luôn từ đó**, không cần chạy qua từng cửa sổ. Ai chờ lâu nhất đứng đầu, mỗi việc hiện nguyên văn lệnh hoặc câu hỏi.
 
 ![Bốn cửa sổ đang chờ, và một thay đổi file sắp được cho phép](docs/screenshots/needs.png)
 
@@ -175,7 +175,7 @@ Trong lúc đó Dojo của cửa sổ này thành doanh trại riêng, chỉ có
 | `/dojo settings` | Bật, tắt từng phần |
 | `/plist` | Xem, mở, dừng mọi session trên máy |
 | `/tell <số> <lời nhắn>` | Nhắn cho cửa sổ khác. Gõ `/tell` để xem số |
-| `/needs` | Xem và trả lời mọi cửa sổ đang chờ bạn |
+| `/dojo needs` | Xem và trả lời mọi cửa sổ đang chờ bạn |
 | `/go [số]` | Tới cửa sổ đang cần bạn, hoặc cửa sổ theo số |
 
 | Ở terminal | Tác dụng |
@@ -227,7 +227,7 @@ Gõ `/dojo settings`, chọn bằng mũi tên và `Enter`. **Everything** tắt 
 | Hide to read | Ninja biến mất khi bạn cuộn lên đọc |
 | Drag to stop | Kéo ninja ra cửa để dừng session |
 | Call me | Thông báo khi session cần bạn |
-| Needs you | `/needs`, trả lời từ cửa sổ khác, và số việc đang chờ trên dashboard |
+| Needs you | `/dojo needs`, trả lời từ cửa sổ khác, và số việc đang chờ trên dashboard |
 | Talk | Lời ninja nói |
 | Toasts | Thông báo lên cấp, thành tích |
 | Weather | Hoa, đom đóm, lá, tuyết rơi |

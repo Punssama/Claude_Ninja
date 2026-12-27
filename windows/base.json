@@ -1,10 +1,10 @@
 {
-  ".claude-plugin/plugin.json": "219d4d41e6ced2f7938aedbbda544084418f3dbcd2580933c874c3645f09d13d",
-  "hooks/alert.ts": "365217132526fe45909d226faa6262c2d5ebd221e313cc8694ac7518753061e6",
+  ".claude-plugin/plugin.json": "aded6d78de1611df3854dd4d02a3ac817d471982936f0aa7dce81331ff1518bb",
+  "hooks/alert.ts": "2102b836157b6b48640516fc0265bf4a18e336522f0aca082fd93cb3674e18db",
   "hooks/arrive.ts": "9e9bd1542c749d07359978da0e2ba77836e664eeadcd08ab71a050ba720fae1e",
   "hooks/beside.ts": null,
   "hooks/easel.ts": null,
-  "hooks/gate.tsx": "24b3573e0ddc387ddebcc3ed24b965532785983f62612a29d1b2329feb5b609a",
+  "hooks/gate.tsx": "ae074fa5f9c34a1fd10a7a1fa1d490cfaebc9fc61e3cad50684e3da5d735e018",
   "hooks/hall.ts": "e0144681dc791d25c5c42e6b578c76fb7437823c1538fb3b23082d28b03c75c5",
   "hooks/hall/guests.ts": "06cf779f5b3a91c70a5e7201cf3789ab5494d0056f5d6474b866f06a6b747220",
   "hooks/hall/mosaic.ts": null,

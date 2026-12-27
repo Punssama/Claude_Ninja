@@ -162,7 +162,7 @@ async function look($: EngineInterface): Promise<void> {
   if ((await read($, asking)) !== many) await update($, asking, () => many)
   if (!has(choices, 'alert')) return
   const { needs, done } = newly(seen, others, now)
-  const late = still(named, waiting, now), way = isListed ? '/needs' : '/go'
+  const late = still(named, waiting, now), way = isListed ? '/dojo needs' : '/go'
   const names = (list: Session[]) => list.map(s => `${numbers.get(s.id)} ${nameOf(s)}`).join(', ')
   if (needs.length > 0) $.ui.toast(`${names(needs)} ${needs.length === 1 ? 'needs' : 'need'} you · ${way}`, { timeoutMs: TOAST_MS })
   else if (late.length > 0) {

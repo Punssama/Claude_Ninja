@@ -197,7 +197,6 @@ async function enter($: EngineInterface, typed: string): Promise<{ text?: string
 
 export function gate(on: On): void {
   on('command.run', { command: DOJO }, ($, e) => enter($, e.args))
-  on('command.run', { command: 'needs' }, $ => enter($, 'needs'))
   on('ui.close', async ($, e, next) => {
     if (e.id === DOJO) closings += 1
     const closed = await next(e)
