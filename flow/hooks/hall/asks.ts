@@ -81,7 +81,8 @@ export function question(questions: readonly Question[]): Pick<Posted, 'kind' | 
 /** The asks of a window as they were found: another version may have written them, or somebody else. */
 export function heededAsks(found: unknown, session: string): Posted[] {
   return (Array.isArray(found) ? found : []).flatMap((one): Posted[] => {
-    const { id, kind, tool, helper, text, options, since } = (one ?? {}) as Record<string, unknown>
+    const found = (one ?? {}) as Record<string, unknown>
+    const { id, kind, tool, helper, agent, text, options, since } = found
     if (!isText(id) || !id.startsWith(`${session}/`) || !isText(text)) return []
     const said = (value: unknown) => (isText(value) ? plain(value) : '')
     const choices = (Array.isArray(options) ? options : []).filter(o => isText(o?.label))
@@ -89,7 +90,7 @@ export function heededAsks(found: unknown, session: string): Posted[] {
     return [{
       id, text: said(text), options: choices, tool: said(tool), helper: said(helper),
       kind: kind === 'permission' || (kind === 'question' && choices.length > 1) ? kind : 'other',
-      since: Number(since) || 0,
+      since: Number(since) || 0, ...(isText(agent) && agent !== '' ? { agent } : {}),
     }]
   })
 }

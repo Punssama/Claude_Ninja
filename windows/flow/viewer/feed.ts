@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { gather, roll } from '../hooks/hall/clans'
 import type { Clan } from '../hooks/hall/clans'
 import type { WarNews } from '../hooks/hall/deeds'
+import { askerOf, heededAsks } from '../hooks/hall/asks'
 import { heeded, sessionOf } from '../hooks/hall/posts'
 import { stopping } from '../hooks/hall/stop'
 import { sessionsIn } from '../hooks/hall/watch'
@@ -58,11 +59,22 @@ function wars(): Map<string, WarNews> {
   return found
 }
 
+/** The helpers that wait for the person, by the sessions they work for. */
+function asking(): Map<string, Set<string>> {
+  const found = new Map<string, Set<string>>()
+  for (const [key, value] of Object.entries(stored())) {
+    const session = askerOf(key)
+    if (session === null) continue
+    found.set(session, new Set(heededAsks(value, session).flatMap(({ agent }) => agent ?? [])))
+  }
+  return found
+}
+
 const kept = roll()
 /** Every open window, each with its news read up to now. */
 export async function clans(now: number): Promise<Clan[]> {
   const sessions = await sessionsIn(files, CONFIG, isRunning)
-  return gather(kept, files, CONFIG, sessions, now, null, FIRST, wars())
+  return gather(kept, files, CONFIG, sessions, now, null, FIRST, wars(), asking())
 }
 /** Ends the session of this id, and says whether that was done. */
 export async function end(id: string): Promise<boolean> {

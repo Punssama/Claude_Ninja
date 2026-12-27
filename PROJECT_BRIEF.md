@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.3 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.3-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.4 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.4-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -145,6 +145,7 @@ Phòng nào của Dojo thì mở bằng tùy chọn của `/dojo`, không đặt
 
 - `a` cho phép hoặc `d` từ chối, rồi `y` để gửi (`n` là thôi). Câu hỏi thì chọn đáp án rồi `y`. `g` tới cửa sổ đó.
 - Kế hoạch hiện tên (dòng tiêu đề của nó) trong danh sách. Tên hoặc lệnh bị cắt thì rê chuột vào dòng đó, dòng trên cùng hiện đủ.
+- Trong Dojo, phân thân hay lính đang hỏi có dấu `?` và chữ "needs you" riêng, ngoài dấu `?` của ninja chính. Dojo biết lính nào qua trường `agent` trong `needs/<session>` (`asking` trong `News`), nên tắt Needs you thì chỉ còn dấu `?` của ninja chính.
 - Lệnh dài phải bấm `Read on` tới cuối mới có nút Allow.
 - Trả lời xong thì không việc nào tự mở tiếp: bấm `↓` để mở việc kế.
 - Vẫn trả lời ở cửa sổ gốc được, bên nào trước thì tính bên đó.
@@ -209,7 +210,8 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 
 1. Mọi thứ thêm vào Claude Code gốc phải có công tắc trong Settings. Thêm công tắc: `Feature` trong `types/index.d.ts`, `FEATURES` trong `hooks/taste.ts`, `SWITCHES` trong `hooks/dojo/rooms.ts`, số đếm trong `tests/dojo.test.tsx`.
 2. Phòng Dojo luôn là 560×290 điểm ảnh (cao tới 580). Đổi cỡ cửa sổ chỉ đổi cỡ tranh, không đổi chi tiết.
-3. Dojo nằm trong nền: đo lại CPU sau khi sửa nó. Thứ động phải ít và lặp ngắn, vì mỗi ô tranh đổi là một PNG mới.
+3. CPU lúc nghỉ chủ yếu là ninja ở màn chào: cửa sổ 170×46 còn thấy màn chào dùng 5–11%, khi nó trôi khỏi tầm nhìn còn 1,4–2,2% (đo 27/12/2026). So CPU thì so hai cửa sổ cùng cỡ, cùng trạng thái màn chào.
+   Dojo nằm trong nền: đo lại CPU sau khi sửa nó. Thứ động phải ít và lặp ngắn, vì mỗi ô tranh đổi là một PNG mới.
 4. Chữ trên tranh vẽ bằng phông pixel; chữ của terminal đè lên tranh sẽ có nền đen.
 5. Giao diện chữ tiếng Anh, tên gọi thống nhất là "Dojo". Hàng Metsuke nằm ngay dưới General.
 6. Dòng code mới tối đa 102 cột, không dấu chấm phẩy, nháy đơn; comment nói lý do.

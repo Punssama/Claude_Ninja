@@ -325,6 +325,8 @@ export function advance(on: Cast, show: Show, all: readonly Clan[], picked: Outf
     if (p.once) { if (step - p.since >= lengthOf(p.act)) { p.once = null; p.until = step + PONDER; if (p.deed?.state !== 'on') p.deed = null; begin(on, p, idleOf(p, claude)) } continue }
     if (news === undefined) continue
     const isMaster = p.who === 'master'
+    const isAsking = p.who === 'helper' && news.asking.has(p.id.slice(p.clan.length + 1))
+    if (isAsking) { if (p.act !== 'wait') begin(on, p, 'wait'); continue }
     if (isMaster && news.needs !== null) { if (p.act !== 'wait') begin(on, p, 'wait'); continue }
     if (isMaster && news.isRolling) { if (p.act !== 'roll') go(on, show, p, 'roll'); continue }
     const { deed } = p

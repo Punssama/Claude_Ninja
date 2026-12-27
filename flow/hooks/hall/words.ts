@@ -50,6 +50,10 @@ function about(p: Person, news: News, now: number, many: boolean, isBackground =
     return { text: who, more: [whole, news.claude === 'working' ? 'at work' : 'resting', since > 0 ? timed(now - since) : '', isBackground ? 'in the background' : ''].filter(Boolean).join(' · '), tone: news.claude === 'working' ? 'green' : 'faint' }
   }
   if (p.who === 'copy') return p.deed ? { text: `${many ? `${p.number}· ` : ''}${said(p.deed)}`, more: `${many ? `${p.number} ` : ''}${isAtWar ? PARTS.general : 'Claude'} at the same time · ${said(p.deed)}`, tone: 'blue' } : null
+  if (news.asking.has(p.id.slice(p.clan.length + 1))) {
+    const who = many ? `${p.number}↳ ${p.name}` : p.name
+    return { text: `${who} needs you`, more: `${who} waits for you: see /dojo needs`, tone: 'amber' }
+  }
   const doing = p.deed ? said(p.deed) : p.name, part = p.look.part ? `${PARTS[p.look.part]} · ` : ''
   return { text: many ? `${p.number}↳ ${doing}` : doing, more: `${many ? `${p.number}↳ ` : ''}${part}${p.name}${p.deed ? ` · ${said(p.deed)}` : ''}`, tone: 'violet' }
 }
