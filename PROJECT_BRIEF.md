@@ -3,7 +3,7 @@
 Đọc file này trước khi làm tính năng. Hướng dẫn cho người dùng nằm ở [README.md](README.md).
 
 - **Là gì:** giao diện samurai/ninja cho Claude Code. Phần chính là một mod (function-hooks plugin) tên `flow`, viết bằng TypeScript/TSX, kèm script dashboard, theme, lệnh `dojo` ở terminal và script cài.
-- **Phiên bản:** 0.18.4 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.4-windows.1 (`windows/flow/.claude-plugin/plugin.json`), bản 0.18.0-windows.1 đã thử trên Windows 11 + Windows Terminal 1.25 + PowerShell 7.5; những gì sửa sau đó thì chưa (xem [Needs](#needs)). Windows PowerShell 5.1 không được hỗ trợ.
+- **Phiên bản:** 0.18.4 (`flow/.claude-plugin/plugin.json`), đã thử với Claude Code 2.1.358 trên Linux + kitty. Phần Windows là 0.18.4-windows.2 (`windows/flow/.claude-plugin/plugin.json`), đã thử trên Windows 11 + PowerShell 7.5 với 11 phiên cùng lúc (xem [Nhiều phiên cùng lúc](#nhiều-phiên-cùng-lúc)); tranh sixel trong Windows Terminal 1.25 thì thử lần cuối ở 0.18.0-windows.1. Windows PowerShell 5.1 không được hỗ trợ.
 - **Nơi mod chạy:** `~/.claude/skills/flow`. Các phiên đang mở tự nạp lại ngay khi thư mục này đổi.
 
 ## Cây thư mục
@@ -24,6 +24,7 @@ shell/                    hàm `dojo` và `claude --dojo` cho bash/zsh/PowerShel
 windows/                  phần dành cho Windows, không file nào của Linux đọc tới nó
   README.md               cách nó hoạt động, cách sửa
   port.mjs, base.json     ghép lên một bản chép của flow/, và kiểm tra còn khớp không
+  feed.test.mjs           test cho viewer/feed.ts của cả hai hệ, chạy bằng `node --test`
   flow/                   chỉ những file mới hoặc khác flow/ (easel.ts, beside.ts, windows.ts, hall/sixel.ts, ...)
 flow/                     MOD (Linux, macOS)
   .claude-plugin/plugin.json   tên, phiên bản
@@ -167,11 +168,11 @@ Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể c�
 
 - Linux, cửa sổ thật với câu trả lời giả lập: cho phép, từ chối, trả lời ở cửa sổ gốc, câu hỏi, lệnh dài, hai cửa sổ cùng hỏi, hai lệnh giống hệt nhau, giữ phím, nhấp đúp bằng chuột, `Esc`, nhắc sau 5 phút, thông báo và bấm vào nó, tắt công tắc, `claude -p`.
 - Linux, war thật với hai lính Haiku cùng xin quyền: cho phép một, từ chối một, tướng báo lại đúng.
-- Windows: bản đầu (windows.1).
+- Windows (29/12/2026, 0.18.4, câu trả lời giả lập, bấm phím và chuột bằng script): cho phép, từ chối, trả lời ở cửa sổ gốc trong lúc danh sách đang mở, hai bên cùng trả lời một lúc, câu hỏi, lệnh dài, lệnh quá 30000 ký tự, kế hoạch, câu hỏi nhiều đáp án, hai câu hỏi cùng lúc, giữ `a` và `Enter`, nhấp đúp vào Allow và vào đáp án, `Esc`, tắt ngang cửa sổ đang hỏi. Không sót `findstr` nào.
 
 **Lỗi đã gặp và đã sửa, đừng để quay lại:** giữ `Enter` tự chọn đáp án đầu tiên của câu hỏi (vì thế câu hỏi cũng phải xác nhận); `Esc` để lại tiến trình `cat`. Cả hai có test trong `tests/needs.test.tsx`.
 
-**Chưa thử:** hai chỗ sửa đó trên Windows thật; giữ một việc đang hỏi hơn một giờ. Khi duyệt subagent từ xa, lệnh đi qua các bước kiểm tra hai lần, nên hook `PreToolUse` riêng của người dùng có thể chạy hai lần (mới đọc từ code).
+**Chưa thử:** giữ một việc đang hỏi hơn một giờ. Khi duyệt subagent từ xa, lệnh đi qua các bước kiểm tra hai lần, nên hook `PreToolUse` riêng của người dùng có thể chạy hai lần (mới đọc từ code).
 
 ### Nhiều phiên cùng lúc
 
@@ -183,6 +184,10 @@ Chống duyệt nhầm, đừng bỏ khi sửa: mọi câu trả lời, kể c�
 - Muốn thử thông báo bằng script thì đừng gõ vào cửa sổ đang hỏi: có phím gõ là Claude Code coi như bạn đang nhìn nó. Giao việc qua `/tell`.
 
 Đã thử ngày 27/12/2026 (Linux, câu trả lời giả lập): 11 phiên, gồm 3 war, 5 cửa sổ thường, 3 phiên nền. 14 việc hỏi cùng lúc và 22 việc tới dồn dập đều được trả lời đúng từ một chỗ, không lệnh nào chạy hai lần. Tắt ngang, đóng, `/clear`, dừng từ `/plist`, kéo ninja ra cửa đều chỉ ảnh hưởng đúng phiên đó. Khoảng 1,1 GB RAM cho 11 phiên.
+
+Đã thử ngày 29/12/2026 (Windows, câu trả lời giả lập, console không có cửa sổ): cũng 11 phiên và 14 việc hỏi cùng lúc, kết quả như Linux. RAM khoảng 2,5 GB cho 11 phiên, CPU lúc nghỉ 2,4–3,5% một nhân mỗi cửa sổ (cửa sổ điều khiển 7,9%). Tìm ra một lỗi: lệnh `dojo` trên Windows (và Dojo ghim cạnh chat, vì nó chạy cùng lệnh) đánh số riêng, do `windows/flow/viewer/feed.ts` thiếu bước đọc `plates`. Đã sửa ở windows.2, có test trong `windows/feed.test.mjs`.
+
+Dojo trong phiên nền (`claude agents`, `claude attach`) trên Windows vẽ bằng ký tự, không có tranh: Claude Code không đưa `WT_SESSION` cho phiên nền, nên `IsShown` trong `easel.ts` tự từ chối. Ra vào lại vẫn vẽ đủ.
 
 ### War
 
@@ -226,7 +231,8 @@ Everything, Welcome ninja, Small ninja, Companions, Hide to read, Drag to stop, 
 4. Thử trong cửa sổ thật với một `HOME` riêng, ở cỡ 93×41 và 171×41.
 5. Sao lưu bản đang cài, rồi chép sang một lượt: `rsync -a --delete --exclude .claude-plugin/types --exclude .claude-plugin/tsconfig.json flow/ ~/.claude/skills/flow/`
 6. Chạy `node windows/port.mjs check`. Nó báo file nào của `flow/` đã đổi mà Windows có bản riêng: đưa thay đổi đó sang `windows/flow/`, rồi `node windows/port.mjs update`. Bỏ qua bước này thì Linux vẫn chạy, còn Windows sẽ cài bản gốc, không có tranh Dojo.
-7. Cập nhật file này.
+7. Có đụng `viewer/feed.ts` của bên nào thì chạy `node --test windows/feed.test.mjs`: `claude plugin test` không nạp được file dùng `node:fs`, nên không thấy lỗi ở đó.
+8. Cập nhật file này.
 
 ## Windows và macOS
 
@@ -246,6 +252,7 @@ macOS: chưa thử. Windows: xem [windows/README.md](windows/README.md), có cá
 - Dashboard chỉ nhận model và `/effort` của cửa sổ: không biết mức mà `turn.step` đặt cho từng lượt, cũng không biết đang xem tab của subagent nào. Khi có war, `lead` trong `warpaint.ts` lấy của tướng từ plan (`warSight.general`), còn `tellWar` trong `war.tsx` ghi đủ ba vai.
 - Một lượt vẽ có thể bắt đầu trước khi cửa sổ đóng và xong sau đó: đừng để nó đổi trạng thái. `closings` trong `gate.tsx` lo việc này cho Dojo, nếu không thì sảnh chạy ngầm mãi sau khi đóng.
 - Claude nhận tin từ `/tell` có thể tự nhắn trả lại, làm cửa sổ gửi chạy thêm một lượt.
+- Hai phiên khác nhóm chế độ quyền (ví dụ gửi từ chế độ thường sang phiên bỏ qua mọi quyền) thì tin `/tell` bị giữ lại ở phiên nhận, chờ người dùng cho qua, dù bên gửi thấy "Sent". Phiên đó hiện trong `/dojo needs` là đang chờ `permission prompt`.
 - StatusLine chỉ chứa Box, Text, Link, không có Client.
 - Một Client vẽ tối đa 100000 ký tự (cây JSON); chữ trong cả một Pane cũng có giới hạn tương tự, phần thừa bị cắt và chỉ có một dòng WARN trong `--debug-file`.
 - Client tự vẽ thì xóa cả vùng của nó, kể cả tranh bên dưới.

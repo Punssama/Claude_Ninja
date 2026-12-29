@@ -5,7 +5,7 @@ import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } fr
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { gather, roll } from '../hooks/hall/clans'
+import { gather, numbered, PLATES, roll } from '../hooks/hall/clans'
 import type { Clan } from '../hooks/hall/clans'
 import type { WarNews } from '../hooks/hall/deeds'
 import { askerOf, heededAsks } from '../hooks/hall/asks'
@@ -74,6 +74,8 @@ const kept = roll()
 /** Every open window, each with its news read up to now. */
 export async function clans(now: number): Promise<Clan[]> {
   const sessions = await sessionsIn(files, CONFIG, isRunning)
+  // the numbers that the windows go by; what is not written down yet comes out the same
+  kept.known = numbered(stored()[PLATES], sessions, now).known
   return gather(kept, files, CONFIG, sessions, now, null, FIRST, wars(), asking())
 }
 /** Ends the session of this id, and says whether that was done. */

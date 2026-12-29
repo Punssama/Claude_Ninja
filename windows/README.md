@@ -19,6 +19,7 @@ Kiểm tra trước khi đưa lên (trên máy nào cũng được):
 ```bash
 rm -rf /tmp/flow-windows && cp -r flow /tmp/flow-windows && node windows/port.mjs merge /tmp/flow-windows
 claude plugin validate /tmp/flow-windows && claude plugin test /tmp/flow-windows
+node --test windows/feed.test.mjs      # lệnh `dojo` ngoài terminal, thứ mà lệnh trên không nạp được
 ```
 
 Chạy `claude plugin test flow` trên Windows thì có 7 test hỏng, vì chúng so đường dẫn kiểu Linux. Bản ghép ở trên có test đã sửa, chạy được trên cả hai.
